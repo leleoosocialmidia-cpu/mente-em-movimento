@@ -1,0 +1,29 @@
+-- Agenda a Edge Function de notificações a cada 15 minutos (produção ou local).
+-- Não é migração porque depende da URL do projeto e de um segredo. Rode uma vez no SQL Editor.
+-- Requer as extensões pg_cron e pg_net (Dashboard → Database → Extensions).
+
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+-- Guarde URL e segredo no Vault (não ficam em texto no código):
+select vault.create_secret('https://SEU-PROJETO.supabase.co/functions/v1/send-notifications', 'notifications_url');
+select vault.create_secret('TROQUE-POR-UM-SEGREDO-LONGO', 'cron_secret'); -- mesmo valor de CRON_SECRET da função
+
+select cron.schedule(
+  'send-notifications',
+  '*/15 * * * *',
+  $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'notifications_url'),
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000
+  );
+  $$
+);
+
+-- Conferir execuções:  select * from cron.job_run_details order by start_time desc limit 20;
+-- Remover:             select cron.unschedule('send-notifications');

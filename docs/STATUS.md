@@ -1,0 +1,101 @@
+# Status
+
+## Versão 0.3 (25/10/2026)
+
+- **Sem repetição:** um exercício já visto (respondido ou atribuído) não volta enquanto houver inéditos
+  no nível. Quando faltam inéditos, o app chama a função `extend-bank`, que cria novas variações
+  **verificadas** e as publica. Testado: 60 dias seguidos no nível 7 sem repetir.
+- **Mais variedade:** 24 tipos de exercício gerados (18 novos, ao menos 3 por nível), cada um com
+  verificação independente da resposta (200 variações testadas por tipo). Banco inicial: 478 questões.
+- **Pesquisa na internet (IA):** os rascunhos da área admin agora pesquisam na web (ferramenta de
+  busca do modelo) e registram as URLs consultadas com a data. O conteúdo continua indo para revisão
+  humana; nada da internet é publicado automaticamente. **Não testado** (requer chave de API).
+- **Plano Premium:** tabela `subscriptions`, que o usuário não consegue alterar. O plano gratuito faz
+  3 exercícios por dia (um conjunto por data), regra validada no banco. O Premium faz quantos quiser e
+  pode favoritar anotações (também validado no banco). O admin concede/retira Premium por e-mail.
+  **Não há cobrança integrada.**
+- Correção: sessão de conta inexistente (ex.: após recriar o banco) agora sai sozinha em vez de travar.
+- Testes executados: Vitest 124/124, pgTAP 57/57, typecheck e lint limpos; `extend-bank` testada no
+  runtime local (+23 e +20 questões no nível 7; sem login → 401); fluxos gratuito e Premium conferidos
+  no navegador.
+
+## Versão 0.2 (24/10/2026)
+
+- Tela inicial = "Início": seletor de dificuldade 1–7 à esquerda (mudança na hora), uma cor por
+  nível, placar do dia por nível (x/3 acertos), navegação para dias anteriores e o antigo painel de
+  Progresso (calendário colorido pelo nível feito em cada dia; tocar num dia abre esse dia).
+- 3 exercícios por dia em cada nível; banco ampliado para 157 questões (20 variações verificadas
+  por gerador, novo gerador de funções para o nível 6).
+- Tela de exercício: Anterior/Próximo, abas 1-2-3, calculadora científica (botões para cada função,
+  graus/radianos, "usar resultado na resposta"); ao errar, só "Você errou"; resolução passo a passo
+  dos 3 após o terceiro, liberada pelo banco.
+- Botão "⌂ Início" no exercício e na reflexão.
+- Migração nova: `20261024000004_daily_sets.sql` (aplica sobre dados existentes).
+- Testes executados: Vitest 119/119 (inclui 32 da calculadora), pgTAP 48/48, typecheck e lint limpos;
+  fluxo completo conferido no navegador (desktop 1366 px e celular 375 px).
+- Limitação: com 3 exercícios/dia, cada nível tem cerca de 17 a 25 questões (o nível 7 tem menos,
+  porque as variações de dados se repetem). Por isso as questões voltam a aparecer depois de 6 a
+  8 dias no mesmo nível. Ampliar o banco é a próxima prioridade.
+
+## Versão 0.1 (22/10/2026)
+
+## Resultados realmente executados (Windows 11, Node 24, Docker 29, Supabase CLI 2.121)
+
+| Verificação | Resultado |
+|---|---|
+| `npm test` (Vitest) | 4 arquivos, **86 testes passando** |
+| `npm run test:db` (pgTAP, Supabase local, após `db reset` limpo) | **40/40 passando** |
+| `npx tsc --noEmit` | sem erros |
+| `npx expo lint` | sem erros/avisos |
+| `npx expo-doctor` | 20/20 verificações |
+| `npx expo export --platform web` | build gerado |
+| Edge Function `send-notifications` (runtime local) | 1ª execução reivindicou e registrou o slot; 2ª não reenviou; segredo errado → 403; sem VAPID → falha registrada |
+| Edge Function `generate-draft` (runtime local) | admin sem IA configurada → 503 com mensagem; sem ser admin → 403 |
+
+### Fluxos validados no navegador (Supabase local, conta de teste fictícia)
+
+Cadastro → onboarding → avaliação diagnóstica (corrigida no servidor; 3/7 → sugestão nível 4) →
+tela Hoje → desafio (dica, resposta errada, explicação passo a passo, nova tentativa registrada como
+prática; resultado original preservado no banco) → reflexão (Saber mais, favorito persistido após
+recarregar, conclusão sem anotação) → histórico → progresso → área admin (criar questão, aprovar,
+auditoria registrada) → sair e entrar (progresso retomado) → revisão somente leitura → modo
+demonstração. Layout conferido em 1280×800 (navegação lateral) e 375×812 (abas inferiores, sem
+rolagem horizontal), temas claro e escuro.
+
+## Integrações
+
+| Integração | Situação |
+|---|---|
+| Supabase Auth (e-mail/senha, recuperação) | funciona localmente; o envio real do e-mail de recuperação **não foi testado** (Mailpit disponível) |
+| Login Google | código pronto (web), **não configurado/testado** — exige provedor no Supabase |
+| Notificações locais no celular | implementadas; **não executadas** em aparelho/emulador nesta sessão |
+| Web Push | código e service worker prontos; entrega real **não testada** (requer chaves VAPID e navegador com push) |
+| Push remoto Expo | implementado como opcional; **não testado** (requer EAS/FCM/APNs) |
+| Agendamento pg_cron | script pronto ([supabase/cron.sql.example](../supabase/cron.sql.example)); **não agendado** localmente (função chamada manualmente) |
+| IA (Anthropic) | camada pronta; **sem chave configurada**, chamada real não executada |
+| Android/iOS build | não executado (sem emulador/EAS nesta sessão) |
+
+## Limitações conhecidas
+
+- Envio de notificação é "no máximo uma vez": falha de entrega fica registrada e não é reenviada.
+- Lembretes locais no celular não sabem de conclusões feitas em outro dispositivo até o app abrir
+  (use push remoto para isso).
+- Questões geradas por IA não têm verificação independente automática (ficam em revisão).
+- Edição de reflexões no admin carrega apenas as publicadas; rascunhos não aprovados são refeitos.
+- Conteúdo inicial: 48 questões e 19 reflexões — suficiente para validar o fluxo, não para meses
+  de uso. Citações precisam de revisão editorial humana (ver [CONTEUDO.md](CONTEUDO.md)).
+- Ícones e identidade visual ainda são os do template Expo.
+- `app.json` usa identificadores `com.exemplo.*` (trocar antes de publicar).
+- `npm audit` aponta vulnerabilidades em dependências de desenvolvimento transitivas do ecossistema
+  Expo/ESLint; avaliar a cada atualização de SDK.
+
+## Próximas versões (prioridade)
+
+1. Revisão editorial das citações e ampliação do conteúdo (meta: 150+ questões, 90+ reflexões).
+2. Testar notificações em aparelhos reais e Web Push com VAPID; agendar o cron em staging.
+3. Identidade visual definitiva (ícone, splash, fontes editoriais carregadas).
+4. Mais geradores verificados por tópico (frações, potências, sistemas, trigonometria).
+5. Importar progresso do modo demonstração ao criar conta.
+6. Testes E2E automatizados (Playwright na web; Maestro no celular).
+7. Painel admin: busca/filtros, pré-visualização, edição de rascunhos, métricas agregadas.
+8. Monitoramento (Sentry) e alertas de falha do cron.

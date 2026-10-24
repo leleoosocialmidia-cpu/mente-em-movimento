@@ -1,0 +1,52 @@
+import { Pressable, View } from 'react-native';
+
+import type { PublicQuestion } from '../data/types.ts';
+import { useApp } from '../state/app-context.tsx';
+import { Field, T } from './kit.tsx';
+import { radius, space } from './theme.ts';
+
+/** Alternativas (radio) ou campo numérico, conforme o tipo da questão. */
+export function QuestionInput({
+  question, value, onChange, onSubmit, disabled,
+}: { question: PublicQuestion; value: string; onChange(v: string): void; onSubmit?(): void; disabled?: boolean }) {
+  const { colors } = useApp();
+  if (question.options?.length) {
+    return (
+      <View role="radiogroup" accessibilityLabel="Alternativas" style={{ gap: space.sm }}>
+        {question.options.map((o) => {
+          const selected = value === o.id;
+          return (
+            <Pressable
+              key={o.id}
+              role="radio"
+              accessibilityState={{ checked: selected, disabled }}
+              disabled={disabled}
+              onPress={() => onChange(o.id)}
+              style={{
+                flexDirection: 'row', gap: space.md, alignItems: 'center', padding: space.md, borderRadius: radius.md,
+                borderWidth: 1.5, borderColor: selected ? colors.math : colors.border, backgroundColor: selected ? colors.mathSoft : colors.surface,
+              }}>
+              <T v="heading" color={selected ? colors.math : colors.muted}>{o.id.toUpperCase()}</T>
+              <T style={{ flex: 1 }}>{o.text}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  }
+  return (
+    <Field
+      label="Sua resposta"
+      hint="Use números, vírgula decimal (1,5) ou fração (3/4)."
+      value={value}
+      onChangeText={onChange}
+      editable={!disabled}
+      inputMode="text"
+      autoCorrect={false}
+      autoCapitalize="none"
+      maxLength={60}
+      returnKeyType="done"
+      onSubmitEditing={onSubmit}
+    />
+  );
+}
