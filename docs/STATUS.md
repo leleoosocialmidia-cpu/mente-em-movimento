@@ -1,5 +1,19 @@
 # Status
 
+## Versão 0.4 (25/10/2026)
+
+- Visual renovado (ver [DESIGN.md](DESIGN.md)) e animações com Reanimated: entradas escalonadas,
+  troca suave de conteúdo, acerto que "salta", erro que balança e resultado celebrado. Tudo respeita
+  "Reduzir animações" do perfil e do sistema.
+- Efeitos sonoros (acerto, erro, conclusão) e música de fundo: clássica nos exercícios (Bach,
+  BWV 846, domínio público) e lofi na reflexão (faixa original). Todos gerados por síntese em
+  `scripts/generate-audio.ts`, sem gravações de terceiros. Botões Música e Efeitos no exercício
+  e na reflexão, e opções em Configurações.
+- Conferido no navegador: música certa em cada tela, em loop; efeitos na ordem certa; nenhum erro
+  de console numa aba limpa. **Não testado em celular real.**
+- Revisão crítica e próximos passos: [MELHORIAS.md](MELHORIAS.md).
+- Código publicado em repositório **privado** no GitHub.
+
 ## Versão 0.3 (25/10/2026)
 
 - **Sem repetição:** um exercício já visto (respondido ou atribuído) não volta enquanto houver inéditos
