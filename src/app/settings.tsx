@@ -49,7 +49,7 @@ export default function Settings() {
           ))}
         </View>
         <SwitchRow label="Reduzir animações" value={p.reduceMotion} onChange={(v) => updateProfile({ reduceMotion: v })} />
-        <SwitchRow label="Música de fundo" hint="Clássica nos exercícios, lofi na reflexão. Vale para este dispositivo." value={sound.music}
+        <SwitchRow label="Música de fundo" hint="Foco na tela inicial, clássica nos exercícios, natureza na reflexão. Vale para este dispositivo." value={sound.music}
           onChange={(v) => setSoundPrefs({ music: v })} />
         <SwitchRow label="Efeitos sonoros" hint="Acerto, erro e conclusão." value={sound.effects} onChange={(v) => setSoundPrefs({ effects: v })} />
       </Card>

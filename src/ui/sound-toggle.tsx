@@ -10,12 +10,12 @@ const STEPS = 5;
 const clamp = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * STEPS) / STEPS;
 
 /**
- * Controles de som: mudo da música, volume (5 níveis), efeitos e, se `chooser`, a faixa da
- * tela inicial. Volume é um "adjustable": setas/gestos do leitor de tela aumentam e diminuem.
+ * Controles da música: mudo, volume (5 níveis) e, se `chooser`, a faixa da tela inicial.
+ * Os efeitos sonoros ficam em Configurações. Volume é um "adjustable": setas/gestos do leitor de tela aumentam e diminuem.
  */
 export function SoundToggle({ musicLabel, chooser }: { musicLabel: string; chooser?: boolean }) {
   const { colors } = useApp();
-  const { music, effects, volume, homeTrack } = useSoundPrefs();
+  const { music, volume, homeTrack } = useSoundPrefs();
   const level = Math.round(volume * STEPS);
 
   const iconBtn = (icon: IconName, label: string, on: boolean, onPress: () => void, role: 'switch' | 'button' = 'switch') => (
@@ -44,10 +44,7 @@ export function SoundToggle({ musicLabel, chooser }: { musicLabel: string; choos
           ))}
         </View>
         {iconBtn('volume_up', 'Aumentar volume da música', music, () => setSoundPrefs({ volume: clamp(volume + 1 / STEPS), music: true }), 'button')}
-        <View style={{ width: 1, height: 20, backgroundColor: colors.border, marginHorizontal: space.xs }} />
-        {iconBtn(effects ? 'graphic_eq' : 'volume_off',`Efeitos sonoros: ${effects ? 'ligados' : 'desligados'}`, effects,
-          () => setSoundPrefs({ effects: !effects }))}
-        <T v="small" style={{ fontSize: 12 }}>{music ? musicLabel : 'Música silenciada'}</T>
+        <T v="small" style={{ fontSize: 12, marginLeft: space.xs }}>{music ? musicLabel : 'Música silenciada'}</T>
       </View>
       {chooser ? (
         <View role="radiogroup" accessibilityLabel="Escolha a música para foco" style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>

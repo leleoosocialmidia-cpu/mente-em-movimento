@@ -100,7 +100,7 @@ export default function ReflectionScreen() {
     <Screen width={READING_WIDTH}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
         <Button title="Início" icon="home" kind="ghost" size="sm" tone="reflection" onPress={goHome} accessibilityLabel="Voltar para o início" />
-        <SoundToggle musicLabel="Lofi" />
+        <SoundToggle musicLabel="Natureza calma" />
       </View>
       <Appear style={{ gap: space.sm }}>
         <T v="label" color={colors.reflection}>{r.area}</T>

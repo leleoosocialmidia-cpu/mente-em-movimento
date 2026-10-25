@@ -2,7 +2,7 @@
 // Gera os áudios do app por síntese (sem gravações de terceiros, sem direitos autorais pendentes):
 //   correct.wav, wrong.wav, complete.wav — efeitos sonoros
 //   math-bach.wav      — Bach, Prelúdio em Dó maior BWV 846 (compassos 1–11, domínio público), em loop
-//   reflection-lofi.wav — faixa lofi original (Fmaj7–Em7–Dm7–Cmaj7), em loop
+//   reflection-nature.wav — faixa original calma: pads, kalimba, riacho e pássaros (sem ruído), em loop
 //   focus-piano / focus-ambient / focus-rain.wav — faixas de foco originais para a tela inicial
 // Uso: npm run audio:generate   (os arquivos ficam em assets/audio e são versionados)
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -37,18 +37,6 @@ function piano(add: Add, f: number, t0: number, hold: number, vel = 0.25, tau = 
   }
 }
 
-/** Piano elétrico (lofi): ataque suave, trêmulo leve. */
-function ep(add: Add, f: number, t0: number, dur: number, vel = 0.12) {
-  const n = Math.round((dur + 0.6) * SR);
-  const start = Math.round(t0 * SR);
-  for (let i = 0; i < n; i++) {
-    const t = i / SR;
-    const env = Math.min(1, t / 0.02) * Math.exp(-t / 2.2) * (t > dur ? Math.exp(-(t - dur) / 0.15) : 1) * vel;
-    const trem = 1 + 0.15 * Math.sin(2 * Math.PI * 4.5 * t);
-    add(start + i, (Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(4 * Math.PI * f * t)) * env * trem);
-  }
-}
-
 function sine(add: Add, f: number, t0: number, dur: number, vel: number, tau = 0.3) {
   const start = Math.round(t0 * SR);
   for (let i = 0; i < Math.round(dur * SR); i++) {
@@ -59,36 +47,6 @@ function sine(add: Add, f: number, t0: number, dur: number, vel: number, tau = 0
 
 let seed = 7;
 const noise = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 31) - 1; // determinístico
-
-function kick(add: Add, t0: number, vel = 0.5) {
-  const start = Math.round(t0 * SR);
-  let phase = 0;
-  for (let i = 0; i < Math.round(0.35 * SR); i++) {
-    const t = i / SR;
-    phase += (2 * Math.PI * (45 + 75 * Math.exp(-t / 0.03))) / SR;
-    add(start + i, Math.sin(phase) * Math.exp(-t / 0.12) * vel);
-  }
-}
-
-function snare(add: Add, t0: number, vel = 0.18) {
-  const start = Math.round(t0 * SR);
-  let lp = 0;
-  for (let i = 0; i < Math.round(0.25 * SR); i++) {
-    const t = i / SR;
-    lp += 0.35 * (noise() - lp); // ruído abafado (estilo lofi)
-    add(start + i, (lp * Math.exp(-t / 0.07) + 0.3 * Math.sin(2 * Math.PI * 185 * t) * Math.exp(-t / 0.04)) * vel);
-  }
-}
-
-function hat(add: Add, t0: number, vel = 0.05) {
-  const start = Math.round(t0 * SR);
-  let prev = 0;
-  for (let i = 0; i < Math.round(0.06 * SR); i++) {
-    const n = noise();
-    add(start + i, (n - prev) * Math.exp(-i / SR / 0.015) * vel); // passa-altas simples
-    prev = n;
-  }
-}
 
 function lowpass(buf: Float32Array, a: number) {
   let y = buf[buf.length - 1];
@@ -172,39 +130,6 @@ function bach() {
   return buf;
 }
 
-// ---------------------------------------------------------------- lofi original
-function lofi() {
-  const beat = 0.75; // 80 bpm
-  const bar = beat * 4;
-  const chords = [
-    { notes: [53, 57, 60, 64], bass: 41 }, // Fmaj7
-    { notes: [52, 55, 59, 62], bass: 40 }, // Em7
-    { notes: [50, 53, 57, 60], bass: 38 }, // Dm7
-    { notes: [55, 59, 60, 64], bass: 36 }, // Cmaj7
-  ];
-  const melody: [number, number, number][] = [ // [compasso, tempo, nota]
-    [4, 1, 69], [4, 2.5, 72], [5, 1, 71], [5, 3, 67], [6, 1, 69], [6, 2.5, 65], [7, 1, 64], [7, 3, 67],
-  ];
-  const { buf, add } = track(8 * bar, true);
-  for (let b = 0; b < 8; b++) {
-    const t = b * bar;
-    const { notes, bass } = chords[b % 4];
-    notes.forEach((m) => ep(add, midi(m), t, beat * 2.4));
-    notes.forEach((m) => ep(add, midi(m), t + beat * 2.5, beat * 1.3, 0.07));
-    sine(add, midi(bass), t, bar, 0.35, 1.2);
-    kick(add, t);
-    kick(add, t + beat * 2.5, 0.35);
-    snare(add, t + beat);
-    snare(add, t + beat * 3);
-    for (let e = 0; e < 8; e++) hat(add, t + e * (beat / 2) + (e % 2 ? 0.07 : 0), e % 2 ? 0.035 : 0.05); // swing
-  }
-  for (const [b, at, m] of melody) piano(add, midi(m), b * bar + (at - 1) * beat, beat, 0.12, 0.7);
-  for (let i = 0; i < buf.length; i += 1 + Math.floor(((noise() + 1) / 2) * 1500)) add(i, noise() * 0.02); // estalos de vinil
-  lowpass(buf, 0.45);
-  normalize(buf, 0.55);
-  return buf;
-}
-
 // ---------------------------------------------------------------- faixas de foco (Início)
 /** Reverberação simples (filtros pente em paralelo), circular para o loop continuar sem emenda. */
 function reverb(buf: Float32Array, mix: number) {
@@ -257,25 +182,72 @@ function focusAmbient() {
   return buf;
 }
 
+const rnd = () => (noise() + 1) / 2;
+
+/** Gota d'água: seno curto com a afinação subindo rápido (sem ruído). */
+function drop(add: Add, t0: number, f: number, vel: number) {
+  const start = Math.round(t0 * SR);
+  let phase = 0;
+  for (let i = 0; i < Math.round(0.15 * SR); i++) {
+    const t = i / SR;
+    phase += (2 * Math.PI * f * (1 + 0.7 * Math.min(1, t / 0.035))) / SR;
+    add(start + i, Math.sin(phase) * Math.min(1, t / 0.002) * Math.exp(-t / 0.03) * vel);
+  }
+}
+
+/** Sino: parciais inarmônicos com decaimento longo. */
+function bell(add: Add, f: number, t0: number, vel: number, tau = 3) {
+  const start = Math.round(t0 * SR);
+  for (let i = 0; i < Math.round(tau * 4 * SR); i++) {
+    const t = i / SR;
+    const s = Math.sin(2 * Math.PI * f * t) * Math.exp(-t / tau) + 0.3 * Math.sin(2 * Math.PI * f * 2.76 * t) * Math.exp(-t / (tau / 2.5))
+      + 0.1 * Math.sin(2 * Math.PI * f * 5.4 * t) * Math.exp(-t / (tau / 6));
+    add(start + i, s * Math.min(1, t / 0.003) * vel);
+  }
+}
+
+/** Canto de pássaro: assobio que sobe e desce, com vibrato leve. */
+function chirp(add: Add, t0: number, f: number, dur: number, vel: number) {
+  const start = Math.round(t0 * SR);
+  let phase = 0;
+  for (let i = 0; i < Math.round(dur * SR); i++) {
+    const t = i / SR;
+    phase += (2 * Math.PI * f * (1 + 0.2 * Math.sin((Math.PI * t) / dur) + 0.02 * Math.sin(2 * Math.PI * 28 * t))) / SR;
+    add(start + i, Math.sin(phase) * Math.sin((Math.PI * t) / dur) ** 2 * vel);
+  }
+}
+
 function focusRain() {
-  const { buf, add } = track(36, true);
-  let lp = 0, prev = 0;
-  for (let i = 0; i < buf.length; i++) { // chuva: ruído rosado-ish com respiração lenta
-    const n = noise();
-    lp += 0.12 * (n - lp);
-    const hp = lp - prev;
-    prev = lp;
-    const swell = 0.8 + 0.2 * Math.sin((2 * Math.PI * i) / buf.length * 3);
-    buf[i] += (lp * 0.5 + hp * 2) * 0.08 * swell;
-  }
-  for (let i = 0; i < 900; i++) hat(add, ((noise() + 1) / 2) * 36, 0.012); // gotas
-  const bells = [72, 74, 76, 79, 81, 84]; // pentatônica
-  for (let k = 0; k < 12; k++) {
-    const m = bells[Math.floor(((noise() + 1) / 2) * bells.length)];
-    piano(add, midi(m), k * 3 + ((noise() + 1) / 2) * 1.2, 0.2, 0.05, 2.2);
-  }
-  reverb(buf, 0.3);
+  const len = 36;
+  const { buf, add } = track(len, true);
+  [[45, 52, 57, 64], [41, 48, 57, 60]].forEach((ch, c) => ch.forEach((m) => pad(add, midi(m), c * 18 - 3, 24, 0.035))); // Am9 → Fmaj7, bem baixo
+  for (let i = 0; i < len * 4; i++) drop(add, rnd() * len, 900 + rnd() * 1300, 0.04 + rnd() * 0.04); // chuva fina em gotas
+  const bells = [69, 72, 74, 76, 79, 81]; // pentatônica de Lá menor
+  for (let k = 0; k < 14; k++) bell(add, midi(bells[Math.floor(rnd() * bells.length)]), k * (len / 14) + rnd() * 0.8, 0.06);
+  reverb(buf, 0.35);
+  lowpass(buf, 0.45);
   normalize(buf, 0.42);
+  return buf;
+}
+
+// ---------------------------------------------------------------- reflexão: natureza
+function nature() {
+  const chord = 12; // segundos por acorde
+  const chords = [[41, 48, 57, 64], [40, 48, 55, 59], [38, 50, 57, 64], [46, 53, 57, 62]]; // Fmaj7, C/E, Dm9, Bbmaj7
+  const len = chords.length * chord;
+  const { buf, add } = track(len, true);
+  chords.forEach((ch, c) => ch.forEach((m) => pad(add, midi(m), c * chord - 2, chord + 4, m < 45 ? 0.06 : 0.04)));
+  const scale = [65, 67, 69, 72, 74, 77]; // pentatônica de Fá, notas de kalimba
+  for (let t = 1; t < len; t += 2 + rnd() * 1.5) piano(add, midi(scale[Math.floor(rnd() * scale.length)]), t, 0.3, 0.07, 1.4);
+  for (let i = 0; i < len * 1.5; i++) drop(add, rnd() * len, 500 + rnd() * 700, 0.025 + rnd() * 0.02); // riacho distante
+  for (let g = 0; g < 7; g++) { // grupos de 2–4 pios, espaçados
+    const t0 = g * (len / 7) + rnd() * 3;
+    const f = 2200 + rnd() * 900;
+    for (let k = 0, n = 2 + Math.floor(rnd() * 3); k < n; k++) chirp(add, t0 + k * 0.16, f * (1 + 0.06 * k), 0.11, 0.035);
+  }
+  reverb(buf, 0.35);
+  lowpass(buf, 0.55);
+  normalize(buf, 0.45);
   return buf;
 }
 
@@ -283,7 +255,7 @@ const dir = resolve(import.meta.dirname, '../assets/audio');
 mkdirSync(dir, { recursive: true });
 const files: [string, Float32Array][] = [
   ['correct.wav', correct()], ['wrong.wav', wrong()], ['complete.wav', complete()],
-  ['math-bach.wav', bach()], ['reflection-lofi.wav', lofi()],
+  ['math-bach.wav', bach()], ['reflection-nature.wav', nature()],
   ['focus-piano.wav', focusPiano()], ['focus-ambient.wav', focusAmbient()], ['focus-rain.wav', focusRain()],
 ];
 for (const [name, buf] of files) {

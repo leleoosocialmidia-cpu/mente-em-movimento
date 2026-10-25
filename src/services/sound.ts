@@ -61,7 +61,7 @@ export function playEffect(name: keyof typeof EFFECTS) {
 // `base` equilibra o volume percebido entre as faixas; o controle do usuário multiplica por cima.
 export const MUSIC = {
   math: { label: 'Clássica (Bach)', base: 0.3, src: require('../../assets/audio/math-bach.wav') }, // BWV 846, domínio público
-  reflection: { label: 'Lofi', base: 0.3, src: require('../../assets/audio/reflection-lofi.wav') }, // original
+  reflection: { label: 'Natureza calma', base: 0.35, src: require('../../assets/audio/reflection-nature.wav') }, // original
   'focus-piano': { label: 'Piano sereno', base: 0.4, src: require('../../assets/audio/focus-piano.wav') },
   'focus-ambient': { label: 'Ambiente suave', base: 0.45, src: require('../../assets/audio/focus-ambient.wav') },
   'focus-rain': { label: 'Chuva e sinos', base: 0.4, src: require('../../assets/audio/focus-rain.wav') },

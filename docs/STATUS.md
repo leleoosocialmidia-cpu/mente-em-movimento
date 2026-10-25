@@ -1,5 +1,13 @@
 # Status
 
+## Versão 0.6 (25/10/2026)
+
+- "Chuva e sinos" refeita sem o chiado contínuo: agora são gotas, sinos e um pad bem baixo.
+- A música da reflexão trocou o lofi (bateria e estalos de vinil) por "Natureza calma": pads, notas
+  de kalimba, riacho distante e pássaros esparsos. Nenhuma das faixas usa ruído contínuo.
+- A barra de som tem um único botão de silenciar (o primeiro). O liga/desliga dos efeitos sonoros
+  ficou só em Configurações.
+
 ## Versão 0.5 (25/10/2026)
 
 - **Música na home:** 3 faixas de foco (Piano sereno, Ambiente suave, Chuva e sinos), geradas por
