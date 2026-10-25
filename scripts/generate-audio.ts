@@ -3,6 +3,7 @@
 //   correct.wav, wrong.wav, complete.wav — efeitos sonoros
 //   math-bach.wav      — Bach, Prelúdio em Dó maior BWV 846 (compassos 1–11, domínio público), em loop
 //   reflection-lofi.wav — faixa lofi original (Fmaj7–Em7–Dm7–Cmaj7), em loop
+//   focus-piano / focus-ambient / focus-rain.wav — faixas de foco originais para a tela inicial
 // Uso: npm run audio:generate   (os arquivos ficam em assets/audio e são versionados)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -204,11 +205,86 @@ function lofi() {
   return buf;
 }
 
+// ---------------------------------------------------------------- faixas de foco (Início)
+/** Reverberação simples (filtros pente em paralelo), circular para o loop continuar sem emenda. */
+function reverb(buf: Float32Array, mix: number) {
+  const out = new Float32Array(buf.length);
+  for (const [d, g] of [[0.0297, 0.78], [0.0371, 0.76], [0.0411, 0.74], [0.0437, 0.72]] as const) {
+    const delay = Math.round(d * SR * 3); // salas maiores = mais calmo
+    const comb = new Float32Array(buf.length);
+    for (let pass = 0; pass < 2; pass++) // 2ª volta propaga a cauda do fim para o começo
+      for (let i = 0; i < buf.length; i++) comb[i] = buf[i] + g * comb[(i - delay + buf.length) % buf.length];
+    for (let i = 0; i < buf.length; i++) out[i] += comb[i] / 4;
+  }
+  for (let i = 0; i < buf.length; i++) buf[i] = buf[i] * (1 - mix) + out[i] * mix * 0.35;
+}
+
+/** Pad: senos levemente desafinados com entrada e saída lentas (sem ataque, sem batida). */
+function pad(add: Add, f: number, t0: number, dur: number, vel = 0.08) {
+  const n = Math.round(dur * SR);
+  const start = Math.round(t0 * SR);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const env = Math.sin(Math.PI * Math.min(1, t / dur)) ** 1.5 * vel; // sobe e desce suave
+    const s = Math.sin(2 * Math.PI * f * t) + Math.sin(2 * Math.PI * f * 1.003 * t) * 0.7 + Math.sin(2 * Math.PI * f * 0.997 * t) * 0.7;
+    add(start + i, s * env);
+  }
+}
+
+function focusPiano() {
+  const beat = 1; // 60 bpm, notas esparsas
+  const chords = [[48, 55, 64, 71, 74], [45, 52, 60, 67, 71], [41, 48, 57, 64, 67], [43, 50, 59, 62, 69]]; // Cmaj9, Am9, Fmaj9, G6/9
+  const { buf, add } = track(chords.length * 8 * beat, true);
+  chords.forEach((ch, c) => {
+    const t = c * 8 * beat;
+    piano(add, midi(ch[0]), t, 6, 0.16, 2.5); // baixo longo
+    [1, 2, 3, 4, 3, 2].forEach((k, i) => piano(add, midi(ch[k]), t + 1 + i * 1.1, 0.4, 0.09 + (i === 3 ? 0.03 : 0), 1.8));
+  });
+  reverb(buf, 0.45);
+  lowpass(buf, 0.5);
+  normalize(buf, 0.5);
+  return buf;
+}
+
+function focusAmbient() {
+  const chord = 10; // segundos por acorde, com sobreposição
+  const chords = [[48, 55, 62, 64, 71], [45, 52, 59, 60, 67], [41, 48, 55, 57, 64], [43, 50, 57, 59, 66]];
+  const { buf, add } = track(chords.length * chord, true);
+  chords.forEach((ch, c) => ch.forEach((m) => pad(add, midi(m), c * chord - 2, chord + 4, m < 50 ? 0.07 : 0.045)));
+  reverb(buf, 0.35);
+  lowpass(buf, 0.25);
+  normalize(buf, 0.45);
+  return buf;
+}
+
+function focusRain() {
+  const { buf, add } = track(36, true);
+  let lp = 0, prev = 0;
+  for (let i = 0; i < buf.length; i++) { // chuva: ruído rosado-ish com respiração lenta
+    const n = noise();
+    lp += 0.12 * (n - lp);
+    const hp = lp - prev;
+    prev = lp;
+    const swell = 0.8 + 0.2 * Math.sin((2 * Math.PI * i) / buf.length * 3);
+    buf[i] += (lp * 0.5 + hp * 2) * 0.08 * swell;
+  }
+  for (let i = 0; i < 900; i++) hat(add, ((noise() + 1) / 2) * 36, 0.012); // gotas
+  const bells = [72, 74, 76, 79, 81, 84]; // pentatônica
+  for (let k = 0; k < 12; k++) {
+    const m = bells[Math.floor(((noise() + 1) / 2) * bells.length)];
+    piano(add, midi(m), k * 3 + ((noise() + 1) / 2) * 1.2, 0.2, 0.05, 2.2);
+  }
+  reverb(buf, 0.3);
+  normalize(buf, 0.42);
+  return buf;
+}
+
 const dir = resolve(import.meta.dirname, '../assets/audio');
 mkdirSync(dir, { recursive: true });
 const files: [string, Float32Array][] = [
   ['correct.wav', correct()], ['wrong.wav', wrong()], ['complete.wav', complete()],
   ['math-bach.wav', bach()], ['reflection-lofi.wav', lofi()],
+  ['focus-piano.wav', focusPiano()], ['focus-ambient.wav', focusAmbient()], ['focus-rain.wav', focusRain()],
 ];
 for (const [name, buf] of files) {
   if (buf.some((v) => !Number.isFinite(v) || Math.abs(v) > 1)) throw new Error(`${name}: amostra inválida`);

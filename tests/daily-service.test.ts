@@ -181,11 +181,14 @@ describe('indisponibilidade de conteúdo', () => {
 
 describe('anotações, favoritos e estatísticas', () => {
   it('anotação vazia não é registrada; concluir reflexão não exige anotação', async () => {
-    const { repo, service } = setup();
+    const { store, repo, service } = setup();
     const t = await service.today();
     await repo.saveNote(t.reflection!.id, '   ');
     expect(await repo.listNotes()).toEqual([]);
     await repo.saveNote(t.reflection!.id, 'Uma ideia.');
+    // Favoritar reflexão é Premium: no gratuito vem PremiumRequiredError('favorites'), que abre a tela de assinatura.
+    await expect(repo.setFavorite(t.reflection!.id, true)).rejects.toMatchObject({ reason: 'favorites' });
+    await setPremium(repo, store);
     await repo.setFavorite(t.reflection!.id, true);
     await repo.setFavorite(t.reflection!.id, true);
     expect(await repo.listFavorites()).toEqual([t.reflection!.id]);

@@ -8,6 +8,7 @@ import { Button, Card, ErrorState, Field, Loading, Notice, Screen, T, friendlyEr
 import { playEffect, useBackgroundMusic } from '@/services/sound.ts';
 import { Appear, Pop } from '@/ui/motion.tsx';
 import { goHome } from '@/ui/nav.ts';
+import { handlePremiumError, openPaywall } from '@/ui/premium-gate.ts';
 import { SoundToggle } from '@/ui/sound-toggle.tsx';
 import { READING_WIDTH, space } from '@/ui/theme.ts';
 
@@ -89,7 +90,7 @@ export default function ReflectionScreen() {
       setMsg({ tone: 'success', text: ok });
       bump();
     } catch (e) {
-      setMsg({ tone: 'danger', text: friendlyError((e as Error).message) });
+      if (!handlePremiumError(e)) setMsg({ tone: 'danger', text: friendlyError((e as Error).message) });
     } finally {
       setBusy(false);
     }
@@ -99,7 +100,7 @@ export default function ReflectionScreen() {
     <Screen width={READING_WIDTH}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
         <Button title="Início" icon="home" kind="ghost" size="sm" tone="reflection" onPress={goHome} accessibilityLabel="Voltar para o início" />
-        <SoundToggle musicLabel="lofi" />
+        <SoundToggle musicLabel="Lofi" />
       </View>
       <Appear style={{ gap: space.sm }}>
         <T v="label" color={colors.reflection}>{r.area}</T>
@@ -148,16 +149,18 @@ export default function ReflectionScreen() {
           <Button tone="reflection" kind="secondary" icon="edit_note" title="Salvar anotação" busy={busy}
             onPress={() => run(async () => { await repo!.saveNote(r.id, noteValue); setSavedNow(!!noteValue.trim()); },
               noteValue.trim() ? 'Anotação salva.' : 'Anotação removida.')} />
-          <Button tone="reflection" kind="ghost" icon={fav ? 'star' : 'kid_star'} title={fav ? 'Reflexão favorita' : 'Favoritar reflexão'} accessibilityState={{ selected: fav }}
-            onPress={() => run(async () => { await repo!.setFavorite(r.id, !fav); setFavorite(!fav); }, fav ? 'Removida dos favoritos.' : 'Adicionada aos favoritos.')} />
-          {premium ? (
-            <Button tone="reflection" kind="ghost" icon={noteFav ? 'bookmark' : 'edit_note'} title={noteFav ? 'Anotação favorita' : 'Favoritar anotação'} accessibilityState={{ selected: noteFav }}
-              disabled={!noteSaved} accessibilityHint={noteSaved ? undefined : 'Salve a anotação primeiro'}
-              onPress={() => run(async () => { await repo!.setNoteFavorite(r.id, !noteFav); setNoteFavState(!noteFav); },
-                noteFav ? 'Anotação removida das favoritas.' : 'Anotação marcada como favorita.')} />
-          ) : null}
+          {/* Favoritar é Premium: no plano gratuito os botões levam à tela de assinatura (o banco também recusa). */}
+          <Button tone="reflection" kind="ghost" icon={!premium ? 'lock' : fav ? 'star' : 'kid_star'} title={fav ? 'Reflexão favorita' : 'Favoritar reflexão'}
+            accessibilityState={{ selected: fav }} accessibilityHint={premium ? undefined : 'Recurso do plano Premium'}
+            onPress={() => (!premium && !fav ? openPaywall('favorites')
+              : run(async () => { await repo!.setFavorite(r.id, !fav); setFavorite(!fav); }, fav ? 'Removida dos favoritos.' : 'Adicionada aos favoritos.'))} />
+          <Button tone="reflection" kind="ghost" icon={!premium ? 'lock' : noteFav ? 'bookmark' : 'edit_note'} title={noteFav ? 'Anotação favorita' : 'Favoritar anotação'}
+            accessibilityState={{ selected: noteFav }} disabled={premium && !noteSaved}
+            accessibilityHint={!premium ? 'Recurso do plano Premium' : noteSaved ? undefined : 'Salve a anotação primeiro'}
+            onPress={() => (!premium && !noteFav ? openPaywall('favorites')
+              : run(async () => { await repo!.setNoteFavorite(r.id, !noteFav); setNoteFavState(!noteFav); },
+                noteFav ? 'Anotação removida das favoritas.' : 'Anotação marcada como favorita.'))} />
         </View>
-        {!premium ? <T v="small">☆ Favoritar anotações é um recurso do plano Premium.</T> : null}
         {data.data!.daily ? (
           completed ? (
             <>

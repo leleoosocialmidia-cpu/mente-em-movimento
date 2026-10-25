@@ -10,10 +10,12 @@ export class NetworkError extends Error {
   readonly retryable = true;
 }
 
-/** Plano gratuito tentando mais de 3 exercícios no dia. */
+/** Ação exclusiva do Premium tentada no plano gratuito; `reason` escolhe a mensagem da tela de assinatura. */
 export class PremiumRequiredError extends Error {
-  constructor() {
-    super('No plano gratuito você faz 3 exercícios por dia. Assine o Premium para fazer mais.');
+  constructor(readonly reason: 'limit' | 'favorites' = 'limit') {
+    super(reason === 'limit'
+      ? 'No plano gratuito você faz 3 exercícios por dia. Assine o Premium para fazer mais.'
+      : 'Favoritar é um recurso do plano Premium.');
   }
 }
 

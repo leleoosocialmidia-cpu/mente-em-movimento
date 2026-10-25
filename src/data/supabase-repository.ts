@@ -11,7 +11,7 @@ type Row = Record<string, any>;
 function unwrap<T>(res: { data: T; error: { message: string; code?: string; hint?: string } | null }): T {
   if (res.error) {
     if (!res.error.code && /fetch|network|timeout/i.test(res.error.message)) throw new NetworkError(res.error.message);
-    if (res.error.hint === 'premium_required') throw new PremiumRequiredError();
+    if (res.error.hint === 'premium_required') throw new PremiumRequiredError(/Favoritar/.test(res.error.message) ? 'favorites' : 'limit');
     throw new Error(res.error.message);
   }
   return res.data;
@@ -119,8 +119,11 @@ export class SupabaseRepository implements Repository {
   }
 
   async setFavorite(reflectionId: string, on: boolean) {
-    if (on) unwrap(await this.db.from('favorites').upsert({ user_id: this.userId, reflection_id: reflectionId }));
-    else unwrap(await this.db.from('favorites').delete().eq('reflection_id', reflectionId));
+    if (on) {
+      const res = await this.db.from('favorites').upsert({ user_id: this.userId, reflection_id: reflectionId });
+      if (res.error?.code === '42501') throw new PremiumRequiredError('favorites'); // RLS: só Premium favorita
+      unwrap(res);
+    } else unwrap(await this.db.from('favorites').delete().eq('reflection_id', reflectionId));
   }
 
   async listNotes(): Promise<Note[]> {

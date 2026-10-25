@@ -64,6 +64,7 @@ function Navigator() {
           <Stack.Screen name="challenge" options={{ ...detail, title: 'Desafio' }} />
           <Stack.Screen name="reflection/[id]" options={{ ...detail, title: 'Reflexão' }} />
           <Stack.Screen name="favorites" options={{ ...detail, title: 'Favoritos' }} />
+          <Stack.Screen name="premium" options={{ ...detail, title: 'Premium', presentation: 'modal' }} />
           <Stack.Screen name="notes" options={{ ...detail, title: 'Anotações' }} />
           <Stack.Screen name="settings" options={{ ...detail, title: 'Configurações' }} />
           <Stack.Screen name="notifications" options={{ ...detail, title: 'Notificações' }} />

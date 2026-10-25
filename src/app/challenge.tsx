@@ -1,9 +1,9 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
 import { localDateIn } from '@/domain/dates.ts';
-import { newIdempotencyKey } from '@/services/daily-service.ts';
+import { newIdempotencyKey, PremiumRequiredError } from '@/services/daily-service.ts';
 import { useApp } from '@/state/app-context.tsx';
 import { Calculator } from '@/ui/calculator.tsx';
 import { playEffect, useBackgroundMusic } from '@/services/sound.ts';
@@ -27,8 +27,14 @@ export default function Challenge() {
   const wide = useWindowDimensions().width >= 1000;
 
   const data = useAsync(async () => {
-    const [set, content] = await Promise.all([service!.ensureSet(date, level), repo!.getContent()]);
-    return { set, content };
+    try {
+      const [set, content] = await Promise.all([service!.ensureSet(date, level), repo!.getContent()]);
+      return { set, content };
+    } catch (e) {
+      // Plano gratuito chegando por link/histórico ao 4º exercício do dia: troca esta tela pela de assinatura.
+      if (e instanceof PremiumRequiredError) router.replace({ pathname: '/premium', params: { reason: e.reason } });
+      throw e;
+    }
   }, [service, repo, date, level]);
 
   const [index, setIndex] = useState<number | null>(null);
@@ -109,7 +115,7 @@ export default function Challenge() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
           <Button title="Início" icon="home" kind="ghost" size="sm" onPress={goHome} accessibilityLabel="Voltar para o início" />
-          <SoundToggle musicLabel="música clássica" />
+          <SoundToggle musicLabel="Clássica (Bach)" />
         </View>
         {steps}
       </View>

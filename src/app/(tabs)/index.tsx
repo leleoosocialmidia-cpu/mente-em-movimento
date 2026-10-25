@@ -7,7 +7,10 @@ import { daySummary } from '@/services/stats.ts';
 import { useApp } from '@/state/app-context.tsx';
 import { Icon } from '@/ui/icon.tsx';
 import { Button, Card, ErrorState, Loading, Notice, Screen, Section, T, useAsync } from '@/ui/kit.tsx';
+import { MUSIC, useBackgroundMusic, useSoundPrefs } from '@/services/sound.ts';
 import { Appear, FadeSwap } from '@/ui/motion.tsx';
+import { openPaywall } from '@/ui/premium-gate.ts';
+import { SoundToggle } from '@/ui/sound-toggle.tsx';
 import { ProgressPanel } from '@/ui/progress-panel.tsx';
 import { levelColors, radius, space } from '@/ui/theme.ts';
 
@@ -21,6 +24,8 @@ export default function Home() {
   const state = useAsync(() => service!.today(), [service, version]);
   useFocusEffect(useCallback(() => state.reload(), [])); // eslint-disable-line react-hooks/exhaustive-deps
   const [picked, setPicked] = useState<string | null>(null);
+  const { homeTrack } = useSoundPrefs();
+  useBackgroundMusic(homeTrack);
 
   if (state.loading && !state.data) return <Loading label="Preparando o seu dia…" />;
   if (state.error) return <ErrorState message={state.error} onRetry={state.reload} />;
@@ -103,6 +108,17 @@ export default function Home() {
         {dayNav}
       </Appear>
 
+      <Appear order={1}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap', paddingVertical: space.sm, paddingHorizontal: space.md,
+          borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            <Icon name="headphones" size={20} color={colors.math} />
+            <T v="heading" style={{ fontSize: 15 }}>Música para foco</T>
+          </View>
+          <SoundToggle musicLabel={MUSIC[homeTrack].label} chooser />
+        </View>
+      </Appear>
+
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: space.lg, alignItems: 'flex-start' }}>
         {wide ? (
           <Appear order={1} style={{ width: 220, gap: 2 }}>
@@ -128,12 +144,11 @@ export default function Home() {
             </FadeSwap>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{[1, 2, 3].map(stepTile)}</View>
             {!set.length && usedLevel ? (
-              <>
-                <Notice>
-                  {`No plano gratuito são 3 exercícios por dia, e os deste dia já estão no nível ${usedLevel}. Com o Premium você faz quantos quiser, em todos os níveis.`}
-                </Notice>
-                <Button title={`Ir para o nível ${usedLevel}`} kind="secondary" onPress={() => updateProfile({ mathLevel: usedLevel })} />
-              </>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, flexWrap: 'wrap' }}>
+                <Button title={`Voltar ao nível ${usedLevel}`} kind="ghost" onPress={() => updateProfile({ mathLevel: usedLevel })} />
+                {/* 4º exercício do dia no plano gratuito: leva à tela de assinatura */}
+                <Button title="Começar" icon="lock" onPress={() => openPaywall('limit')} accessibilityHint="Exige o plano Premium" />
+              </View>
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, flexWrap: 'wrap' }}>
                 <T v="heading" role="status">{summary.get(level)?.correct ?? 0} de 3 acertos</T>

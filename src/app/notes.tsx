@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { useApp } from '@/state/app-context.tsx';
 import { Card, Chip, ErrorState, Loading, Screen, T, useAsync } from '@/ui/kit.tsx';
+import { openPaywall } from '@/ui/premium-gate.ts';
 import { READING_WIDTH, space } from '@/ui/theme.ts';
 
 export default function Notes() {
@@ -29,7 +30,10 @@ export default function Notes() {
           <Chip label="★ Favoritas" selected={onlyFav} onPress={() => setOnlyFav(true)} />
         </View>
       ) : (
-        <T v="small">No plano Premium você pode favoritar anotações e filtrá-las aqui.</T>
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          <Chip label="Todas" selected />
+          <Chip label="Favoritas · Premium" onPress={() => openPaywall('favorites')} />
+        </View>
       )}
       {!list.length ? (
         <Card>

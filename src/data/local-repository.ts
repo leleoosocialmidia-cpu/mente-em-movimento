@@ -245,6 +245,7 @@ export class LocalRepository implements Repository {
   listFavorites() { return this.read((s) => s.favorites); }
   setFavorite(reflectionId: string, on: boolean) {
     return this.tx((s) => {
+      if (on && s.profile.plan !== 'premium') throw new PremiumRequiredError('favorites');
       s.favorites = s.favorites.filter((f) => f !== reflectionId);
       if (on) s.favorites.push(reflectionId);
     });
@@ -261,7 +262,7 @@ export class LocalRepository implements Repository {
 
   setNoteFavorite(reflectionId: string, on: boolean) {
     return this.tx((s) => {
-      if (on && s.profile.plan !== 'premium') throw new Error('Favoritar anotações é um recurso do plano Premium.');
+      if (on && s.profile.plan !== 'premium') throw new PremiumRequiredError('favorites');
       const n = s.notes.find((x) => x.reflectionId === reflectionId);
       if (n) n.favorite = on;
     });

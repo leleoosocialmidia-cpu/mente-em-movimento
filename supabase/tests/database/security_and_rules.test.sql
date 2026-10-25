@@ -2,7 +2,7 @@
 -- Usuários fictícios criados dentro da transação e descartados no rollback.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(57);
+select plan(59);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'ana.ficticia@exemplo.test', '{"display_name":"Ana (fictícia)","timezone":"America/Sao_Paulo"}'),
@@ -72,6 +72,8 @@ select throws_ok($$ insert into public.subscriptions (user_id) values ('11111111
   '42501', null, 'usuário não se dá Premium');
 insert into public.notes (user_id, reflection_id, text) values ('11111111-1111-1111-1111-111111111111', 'socrates-vida-examinada', 'Anotação privada fictícia');
 select throws_ok($$ update public.notes set favorite = true $$, '42501', null, 'plano gratuito não favorita anotação');
+select throws_ok($$ insert into public.favorites (user_id, reflection_id) values ('11111111-1111-1111-1111-111111111111', 'socrates-vida-examinada') $$,
+  '42501', null, 'plano gratuito não favorita reflexão');
 select lives_ok($$ select public.mark_reflection((select id from public.daily_reflections), 'completed') $$, 'conclui reflexão sem anotação obrigatória');
 select throws_ok($$ update public.profiles set timezone = 'Marte/Base' $$, '22023', null, 'fuso inválido rejeitado');
 
@@ -113,6 +115,8 @@ select is((select count(*)::int from public.claim_daily_set(public.user_today(),
   'Premium faz mais de 3 exercícios no dia');
 select lives_ok($$ update public.notes set favorite = true $$, 'Premium favorita anotação');
 select is((select favorite from public.notes), true, 'anotação marcada como favorita');
+select lives_ok($$ insert into public.favorites (user_id, reflection_id) values ('11111111-1111-1111-1111-111111111111', 'socrates-vida-examinada') $$,
+  'Premium favorita reflexão');
 
 select * from finish();
 rollback;

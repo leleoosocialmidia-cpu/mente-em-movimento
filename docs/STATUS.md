@@ -1,5 +1,19 @@
 # Status
 
+## Versão 0.5 (25/10/2026)
+
+- **Música na home:** 3 faixas de foco (Piano sereno, Ambiente suave, Chuva e sinos), geradas por
+  síntese em `scripts/generate-audio.ts`. O usuário alterna entre elas, regula o volume (5 níveis,
+  botões − e +) e pode silenciar. Ao abrir o exercício ou a reflexão, a música da home para e entra a
+  da tela (clássica / lofi), com o mesmo controle de volume.
+- **Tela Premium:** no plano gratuito, tentar um 4º exercício no dia ou usar favoritos (reflexões ou
+  anotações, inclusive a tela Favoritos) leva à tela de assinatura, com os benefícios do plano.
+  O banco também recusa favoritos no plano gratuito (nova migração). **Não há cobrança integrada:**
+  com `EXPO_PUBLIC_PREMIUM_CHECKOUT_URL` vazio, o botão avisa que a contratação on-line ainda não existe.
+- Testes executados: Vitest 124/124, pgTAP 59/59, typecheck e lint limpos. Conferido no navegador:
+  troca e volume das faixas, música certa em cada tela, bloqueio do 4º exercício e de favoritos.
+  **Não testado em celular real.**
+
 ## Versão 0.4 (25/10/2026)
 
 - Visual renovado (ver [DESIGN.md](DESIGN.md)) e animações com Reanimated: entradas escalonadas,
