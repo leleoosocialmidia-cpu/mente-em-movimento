@@ -10,14 +10,14 @@ import { QuestionInput } from '@/ui/question-input.tsx';
 import { Button, Card, ErrorState, Loading, Notice, Screen, T, useAsync } from '@/ui/kit.tsx';
 import { READING_WIDTH, space } from '@/ui/theme.ts';
 
-/** Uma questão por nível: a mais fácil do banco manual (mesma regra de diagnosticQuestions). */
+/** Uma questão por nível: a mais fácil do banco manual. O servidor só corrige estas (diagnostic_question_ids). */
 function pickDiagnostic(c: Content) {
   const levelOf = new Map(c.topics.map((t) => [t.id, t.levelId]));
   return c.levels
     .map((l) =>
       c.questions
         .filter((q) => q.source === 'manual' && levelOf.get(q.topicId) === l.id)
-        .sort((a, b) => a.difficulty - b.difficulty || a.id.localeCompare(b.id))[0],
+        .sort((a, b) => a.difficulty - b.difficulty || (a.id < b.id ? -1 : 1))[0],
     )
     .filter(Boolean)
     .map((q) => ({ q, levelId: levelOf.get(q.topicId)! }));

@@ -63,11 +63,18 @@ export default function Settings() {
       </Card>
 
       <Card>
-        <Field label="Fuso horário" hint="Define quando começa o seu dia. Ex.: America/Sao_Paulo, Europe/Lisbon." value={tz} onChangeText={setTz} autoCapitalize="none" />
+        <Field label="Fuso horário" hint="Define quando começa o seu dia. Pode ser trocado uma vez a cada 24 horas. Ex.: America/Sao_Paulo, Europe/Lisbon." value={tz} onChangeText={setTz} autoCapitalize="none" />
         <Button title="Salvar fuso" kind="secondary" onPress={async () => {
           if (!isValidTimeZone(tz)) return setMsg({ tone: 'danger', text: 'Fuso horário desconhecido.' });
-          await updateProfile({ timezone: tz });
-          setMsg({ tone: 'success', text: 'Fuso atualizado. Atividades já criadas para hoje são mantidas.' });
+          if (tz === p.timezone) return setMsg({ tone: 'success', text: 'Este já é o seu fuso.' });
+          try {
+            await updateProfile({ timezone: tz });
+            setMsg({ tone: 'success', text: repo!.mode === 'demo'
+              ? 'Fuso atualizado. Atividades já criadas para hoje são mantidas.'
+              : 'Fuso atualizado. Os lembretes já seguem o novo fuso; o dia dos exercícios e o limite de exercícios de dias anteriores passam a segui-lo em 24 horas.' });
+          } catch (e) {
+            setMsg({ tone: 'danger', text: friendlyError((e as Error).message) });
+          }
         }} />
         <Button title="Usar o fuso deste dispositivo" kind="ghost" onPress={() => setTz(Intl.DateTimeFormat().resolvedOptions().timeZone)} />
       </Card>

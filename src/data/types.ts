@@ -12,6 +12,8 @@ export interface Profile {
   id: string;
   displayName: string;
   timezone: string;
+  /** Fuso do dia dos exercícios, se diferente de `timezone`: o servidor segue o anterior por 24 h após a troca. */
+  exerciseTimezone?: string;
   locale: string;
   createdAt: string;
   mathLevel: number;
@@ -97,7 +99,8 @@ export interface Repository {
   readonly mode: 'demo' | 'supabase';
   getProfile(): Promise<Profile>;
   updateProfile(patch: Partial<Omit<Profile, 'id' | 'createdAt' | 'isAdmin' | 'plan'>>): Promise<Profile>;
-  getContent(): Promise<Content>;
+  /** `fresh` ignora o cache: o servidor só envia os enunciados liberados no momento da chamada. */
+  getContent(fresh?: boolean): Promise<Content>;
   listAttempts(): Promise<(AttemptRecord & { kind: AttemptInput['kind'] })[]>;
   listDailyChallenges(): Promise<DailyChallenge[]>;
   listDailyReflections(): Promise<DailyReflection[]>;

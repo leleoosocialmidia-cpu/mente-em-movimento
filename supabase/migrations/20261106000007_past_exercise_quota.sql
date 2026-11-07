@@ -63,6 +63,7 @@ declare
   uid uuid := public.require_user();
   today date := public.user_today(uid);
 begin
+  perform 1 from public.profiles where id = uid for update; -- níveis diferentes em paralelo não passam juntos pelo limite
   if p_local_date > today or p_local_date < today - 365 then
     raise exception 'data fora do intervalo permitido' using errcode = '22023';
   end if;

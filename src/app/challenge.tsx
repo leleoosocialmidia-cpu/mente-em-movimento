@@ -26,7 +26,7 @@ export default function Challenge() {
   const params = useLocalSearchParams<{ date?: string; level?: string }>();
   const { service, repo, profile, colors, scheme, bump } = useApp();
   useBackgroundMusic('math');
-  const date = params.date ?? localDateIn(profile!.timezone);
+  const date = params.date ?? localDateIn(profile!.exerciseTimezone ?? profile!.timezone);
   const level = Number(params.level ?? profile!.mathLevel);
   const wide = useWindowDimensions().width >= 1000;
 

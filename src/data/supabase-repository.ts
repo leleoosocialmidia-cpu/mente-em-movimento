@@ -17,8 +17,12 @@ function unwrap<T>(res: { data: T; error: { message: string; code?: string; hint
   return res.data;
 }
 
+/** Mesma regra de user_today no servidor. */
+export const exerciseTimezone = (p: Row, now = Date.now()): string =>
+  p.previous_timezone && now - Date.parse(p.timezone_changed_at) < 86_400_000 ? p.previous_timezone : p.timezone;
+
 const toProfile = (p: Row, isAdmin: boolean): Omit<Profile, 'plan'> => ({
-  id: p.id, displayName: p.display_name, timezone: p.timezone, locale: p.locale, createdAt: p.created_at,
+  id: p.id, displayName: p.display_name, timezone: p.timezone, exerciseTimezone: exerciseTimezone(p), locale: p.locale, createdAt: p.created_at,
   mathLevel: p.math_level, onboarded: p.onboarded, theme: p.theme, fontScale: Number(p.font_scale),
   reduceMotion: p.reduce_motion, weeklyGoal: p.weekly_goal, isAdmin,
 });
@@ -57,9 +61,9 @@ export class SupabaseRepository implements Repository {
     return this.getProfile();
   }
 
-  getContent(): Promise<Content> {
+  getContent(fresh = false): Promise<Content> {
     // Conteúdo publicado muda pouco: uma chamada por sessão do app (refeita se falhar).
-    if (!this.content) {
+    if (fresh || !this.content) {
       const p = Promise.resolve(this.db.rpc('get_content')).then((r) => unwrap(r) as Content);
       p.catch(() => (this.content = undefined));
       this.content = p;

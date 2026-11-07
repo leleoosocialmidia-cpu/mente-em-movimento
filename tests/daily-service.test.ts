@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { LocalRepository, type KeyValueStore } from '../src/data/local-repository.ts';
 import type { Repository } from '../src/data/types.ts';
+import { exerciseTimezone } from '../src/data/supabase-repository.ts';
 import { DailyService, NetworkError, PremiumRequiredError } from '../src/services/daily-service.ts';
 import { computeStats, daySummary } from '../src/services/stats.ts';
 import { QUESTIONS, TOPICS } from '../src/content/math.ts';
@@ -107,6 +108,57 @@ describe('conjunto diário (3 exercícios por nível)', () => {
     const d10 = await service.today();
     expect(d10.date).toBe('2026-03-10');
     expect(d10.reflection?.id).not.toBe(d9.reflection?.id);
+  });
+});
+
+describe('troca de fuso', () => {
+  it('por 24 h após a troca, o dia dos exercícios segue o fuso anterior', () => {
+    const row = { timezone: 'Pacific/Kiritimati', previous_timezone: 'Etc/GMT+12', timezone_changed_at: '2026-03-10T00:00:00Z' };
+    expect(exerciseTimezone(row, Date.parse('2026-03-10T23:59:00Z'))).toBe('Etc/GMT+12');
+    expect(exerciseTimezone(row, Date.parse('2026-03-11T00:00:00Z'))).toBe('Pacific/Kiritimati');
+    expect(exerciseTimezone({ timezone: 'America/Sao_Paulo', previous_timezone: null, timezone_changed_at: null })).toBe('America/Sao_Paulo');
+  });
+
+  it('o serviço usa o mesmo dia do servidor, não o do novo fuso', async () => {
+    const clock = { now: new Date('2026-03-10T05:00:00Z') }; // 10/3 em São Paulo; 9/3 em Etc/GMT+12
+    const repo = new LocalRepository(memoryStore(), () => clock.now, 'America/Sao_Paulo');
+    const real = repo.getProfile.bind(repo);
+    repo.getProfile = async () => ({ ...(await real()), exerciseTimezone: 'Etc/GMT+12' });
+    const service = new DailyService(repo, () => clock.now);
+    expect((await service.today()).date).toBe('2026-03-09');
+    await expect(service.ensureSet('2026-03-10', 1)).rejects.toThrow('ainda não chegou');
+  });
+});
+
+describe('enunciados liberados pelo servidor', () => {
+  it('busca o enunciado de conjunto novo, mas não o de exercício bloqueado; ao liberar, ele aparece', async () => {
+    const clock = { now: new Date('2026-03-10T12:00:00Z') };
+    const repo = new LocalRepository(memoryStore(), () => clock.now, 'America/Sao_Paulo');
+    // Como o servidor: entrega só o que está liberado na chamada, e o repositório guarda em cache.
+    const real = repo.getContent.bind(repo);
+    let cache: Awaited<ReturnType<typeof real>> | undefined;
+    repo.getContent = async (fresh = false) => {
+      if (fresh || !cache) {
+        const c = await real();
+        const quota = await repo.getPastQuota();
+        const open = (await repo.listDailyChallenges()).filter((d) => d.localDate === '2026-03-10' || quota.unlocked.includes(d.id));
+        cache = { ...c, questions: c.questions.map((q) => (open.some((d) => d.questionId === q.id) ? q : { ...q, statement: '', hints: [] })) };
+      }
+      return cache;
+    };
+    const service = new DailyService(repo, () => clock.now);
+
+    const today = await service.ensureSet('2026-03-10', 1);
+    expect(today.items.every((x) => x.question.statement)).toBe(true);
+
+    const past = await service.ensureSet('2026-03-09', 1);
+    expect(past.items.every((x) => x.locked && x.question.statement === '')).toBe(true);
+
+    await service.unlockPast(past.items[0].challenge.id);
+    const after = await service.ensureSet('2026-03-09', 1);
+    expect(after.items[0].locked).toBe(false);
+    expect(after.items[0].question.statement).not.toBe('');
+    expect(after.items[1].question.statement).toBe('');
   });
 });
 

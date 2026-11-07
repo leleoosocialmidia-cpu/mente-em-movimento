@@ -73,7 +73,7 @@ export class DailyService {
       this.repo.listDailyChallenges(),
       this.repo.listDailyReflections(),
     ]);
-    const date = localDateIn(profile.timezone, this.now());
+    const date = localDateIn(profile.exerciseTimezone ?? profile.timezone, this.now());
     let dailyReflection = seenReflections.find((r) => r.localDate === date) ?? null;
     if (!dailyReflection) {
       const r = pickDailyReflection({ reflections: content.reflections, seen: seenReflections, userId: profile.id, date });
@@ -93,7 +93,7 @@ export class DailyService {
   async ensureSet(date: LocalDate, level: number): Promise<DailySet> {
     if (!isLocalDate(date)) throw new Error('Data inválida. Volte ao início e escolha um dia.');
     const [profile, all] = await Promise.all([this.repo.getProfile(), this.repo.listDailyChallenges()]);
-    const today = localDateIn(profile.timezone, this.now());
+    const today = localDateIn(profile.exerciseTimezone ?? profile.timezone, this.now());
     if (date > today) throw new Error('Esta data ainda não chegou. Escolha hoje ou um dia anterior.');
     let content = await this.repo.getContent();
     let set = all.filter((c) => c.localDate === date && c.level === level);
@@ -118,6 +118,11 @@ export class DailyService {
       if (picked.length < 3) throw new Error('Ainda não há questões aprovadas suficientes para este nível.');
       set = await withRetry(() => this.repo.claimDailySet(date, level, picked.map((q) => q.id)));
     }
+    const isLocked = (c: DailyChallenge) => !!quota && c.status !== 'completed' && !quota.unlocked.includes(c.id);
+    // Conjunto novo, saldo recém-gasto ou outro aparelho: o cache ainda não tem o enunciado liberado.
+    if (set.some((c) => !isLocked(c) && content.questions.find((q) => q.id === c.questionId)?.statement === '')) {
+      content = await this.repo.getContent(true);
+    }
     return {
       date,
       level,
@@ -127,7 +132,7 @@ export class DailyService {
         .map((challenge) => ({
           challenge,
           question: content.questions.find((q) => q.id === challenge.questionId)!,
-          locked: !!quota && challenge.status !== 'completed' && !quota.unlocked.includes(challenge.id),
+          locked: isLocked(challenge),
         }))
         .filter((x) => x.question),
     };
