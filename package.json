@@ -60,7 +60,8 @@
     "seed:generate": "tsx scripts/generate-seed.ts",
     "functions:sync": "tsx scripts/sync-functions-domain.ts",
     "audio:generate": "tsx scripts/generate-audio.ts",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check:bundle": "tsx scripts/check-client-bundle.ts",
+    "check": "npm run typecheck && npm run lint && npm test && npm run check:bundle"
   },
   "private": true
 }

@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
-import { APP_NAME } from '@/config.ts';
+import { APP_NAME, DEMO_ENABLED } from '@/config.ts';
 import { isSupabaseConfigured } from '@/lib/supabase.ts';
 import { useApp } from '@/state/app-context.tsx';
 import { Icon, type IconName } from '@/ui/icon.tsx';
@@ -58,19 +58,24 @@ export default function Welcome() {
           ) : (
             <Notice>Servidor não configurado nesta instalação: apenas o modo demonstração está disponível.</Notice>
           )}
-          <Button
-            title="Experimentar sem conta"
-            kind={isSupabaseConfigured ? 'ghost' : 'primary'}
-            busy={busy}
-            style={{ alignSelf: 'center' }}
-            onPress={async () => {
-              setBusy(true);
-              await startDemo();
-            }}
-          />
-          <T v="small" style={{ textAlign: 'center' }}>
-            Na demonstração, o progresso fica só neste dispositivo e não passa para uma conta.
-          </T>
+          {DEMO_ENABLED ? (
+            <>
+              <Button
+                title="Experimentar sem conta"
+                kind={isSupabaseConfigured ? 'ghost' : 'primary'}
+                busy={busy}
+                style={{ alignSelf: 'center' }}
+                onPress={async () => {
+                  setBusy(true);
+                  // Se o pacote da demonstração não baixar, o botão volta para tentar de novo.
+                  await startDemo().catch(() => setBusy(false));
+                }}
+              />
+              <T v="small" style={{ textAlign: 'center' }}>
+                Na demonstração, o progresso fica só neste dispositivo e não passa para uma conta.
+              </T>
+            </>
+          ) : null}
           <Link href="/privacy" asChild>
             <TextLink style={{ alignSelf: 'center' }}>Como tratamos seus dados</TextLink>
           </Link>

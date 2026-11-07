@@ -3,7 +3,6 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { LocalRepository } from '../data/local-repository.ts';
 import { SupabaseRepository } from '../data/supabase-repository.ts';
 import type { Profile, Repository } from '../data/types.ts';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase.ts';
@@ -11,6 +10,16 @@ import { DailyService } from '../services/daily-service.ts';
 import { palettes, type Palette } from '../ui/theme.ts';
 
 const DEMO_FLAG = 'mente-em-movimento.demo-active';
+
+// A condição precisa ficar literal aqui: o Metro só elimina o import(), e com ele conteúdo e gabaritos,
+// quando ela vira constante no build. A prova é `npm run check:bundle`.
+async function loadDemoRepo(): Promise<Repository | null> {
+  if (process.env.EXPO_PUBLIC_DEMO === '1') {
+    const { LocalRepository } = await import('../data/local-repository.ts');
+    return new LocalRepository(AsyncStorage);
+  }
+  return null;
+}
 
 interface AppState {
   ready: boolean;
@@ -36,14 +45,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
-  const [demo, setDemo] = useState(false);
+  const [demoRepo, setDemoRepo] = useState<Repository | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let unsub: (() => void) | undefined;
     (async () => {
-      setDemo((await AsyncStorage.getItem(DEMO_FLAG)) === '1');
+      if ((await AsyncStorage.getItem(DEMO_FLAG)) === '1') setDemoRepo(await loadDemoRepo().catch(() => null));
       if (isSupabaseConfigured) {
         const db = getSupabase();
         const { data } = await db.auth.getSession();
@@ -59,9 +68,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const userId = session?.user.id;
   const repo = useMemo<Repository | null>(() => {
     if (userId && isSupabaseConfigured) return new SupabaseRepository(getSupabase(), userId);
-    if (demo) return new LocalRepository(AsyncStorage);
-    return null;
-  }, [userId, demo]);
+    return demoRepo;
+  }, [userId, demoRepo]);
   const service = useMemo(() => (repo ? new DailyService(repo) : null), [repo]);
 
   const reloadProfile = useCallback(async () => {
@@ -95,12 +103,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     version,
     bump: () => setVersion((v) => v + 1),
     async startDemo() {
+      const local = await loadDemoRepo();
       await AsyncStorage.setItem(DEMO_FLAG, '1');
-      setDemo(true);
+      setDemoRepo(local);
     },
     async signOut() {
       await AsyncStorage.removeItem(DEMO_FLAG);
-      setDemo(false);
+      setDemoRepo(null);
       setProfile(null);
       if (session) await getSupabase().auth.signOut();
     },

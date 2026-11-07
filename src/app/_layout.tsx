@@ -4,10 +4,12 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 
+import { DEMO_ENABLED } from '@/config.ts';
+import { isSupabaseConfigured } from '@/lib/supabase.ts';
 import { AppProvider, useApp } from '@/state/app-context.tsx';
 import { NotificationSync } from '@/services/notification-sync.tsx';
 import { Icon } from '@/ui/icon.tsx';
-import { Loading, Tap } from '@/ui/kit.tsx';
+import { ErrorState, Loading, Tap } from '@/ui/kit.tsx';
 import { fonts } from '@/ui/theme.ts';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -31,6 +33,14 @@ function Navigator() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <Loading />
+      </View>
+    );
+  }
+
+  if (!isSupabaseConfigured && !DEMO_ENABLED) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <ErrorState message="Erro de configuração: este pacote foi gerado sem as variáveis do servidor (EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_KEY). Refaça o build com elas." />
       </View>
     );
   }

@@ -49,11 +49,13 @@ npm install
 ## 4. Rodar só o front-end (modo demonstração, sem nada mais)
 
 ```bash
-npm run web
+EXPO_PUBLIC_DEMO=1 npm run web
 ```
 
 Abra http://localhost:8081 e clique em **Experimentar sem conta**. O progresso fica no
-armazenamento do navegador.
+armazenamento do navegador. Só com `EXPO_PUBLIC_DEMO=1` o conteúdo e os gabaritos entram no pacote;
+nunca use essa variável em produção. `npm run check:bundle` (parte de `npm run check`) gera o pacote
+de produção com Supabase fictício e falha se conteúdo, gabarito ou gerador aparecerem nele.
 
 ## 5. Rodar com o Supabase local (contas, RLS, admin, notificações)
 

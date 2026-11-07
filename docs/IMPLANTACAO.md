@@ -29,6 +29,7 @@ Nada aqui é necessário para rodar localmente.
 
 ```bash
 # variáveis EXPO_PUBLIC_* de produção no ambiente do build (não use .env.local)
+# NÃO defina EXPO_PUBLIC_DEMO: ela coloca conteúdo e gabaritos no pacote
 npm run build:web      # gera dist/
 ```
 
