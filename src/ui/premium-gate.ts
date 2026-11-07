@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { PremiumRequiredError } from '../services/daily-service.ts';
 
 /** Leva à tela de assinatura. */
-export function openPaywall(reason: 'limit' | 'favorites') {
+export function openPaywall(reason: 'limit' | 'past' | 'favorites') {
   router.push({ pathname: '/premium', params: { reason } });
 }
 

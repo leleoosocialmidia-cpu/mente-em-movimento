@@ -86,13 +86,13 @@ function QuestionForm({ id, q }: { id?: string; q?: MathQuestion }) {
           {(content.data?.topics ?? []).map((t) => <Chip key={t.id} label={t.name} selected={f.topicId === t.id} onPress={() => set('topicId')(t.id)} />)}
         </View>
         <T v="heading">Dificuldade</T>
-        <View style={{ flexDirection: 'row', gap: space.xs }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
           {[1, 2, 3, 4, 5].map((d) => <Chip key={d} label={String(d)} selected={f.difficulty === d} onPress={() => setF((x) => ({ ...x, difficulty: d }))} />)}
         </View>
         <Field label="Enunciado" value={f.statement} onChangeText={set('statement')} multiline />
         <Field label="Alternativas (opcional)" hint='Uma por linha: "a) texto". Vazio = resposta numérica.' value={f.options} onChangeText={set('options')} multiline />
         <Field label="Resposta correta" hint="Número (aceita 1,5 ou 3/4) ou a letra da alternativa." value={f.answer} onChangeText={set('answer')} />
-        <Field label="Tolerância (opcional)" hint="Para respostas aproximadas, ex.: 0,001" value={f.tolerance} onChangeText={set('tolerance')} />
+        <Field label="Tolerância (opcional)" hint="Para respostas aproximadas, ex.: 0,001" value={f.tolerance} onChangeText={set('tolerance')} keyboardType="decimal-pad" />
         <Field label="Dicas (uma por linha)" value={f.hints} onChangeText={set('hints')} multiline />
         <Field label="Explicação passo a passo (um passo por linha)" value={f.explanation} onChangeText={set('explanation')} multiline />
         <Field label="Outra forma de resolver (opcional)" value={f.alternativeMethod} onChangeText={set('alternativeMethod')} multiline />

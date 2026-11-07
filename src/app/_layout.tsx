@@ -1,12 +1,13 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { AppProvider, useApp } from '@/state/app-context.tsx';
 import { NotificationSync } from '@/services/notification-sync.tsx';
-import { Loading } from '@/ui/kit.tsx';
+import { Icon } from '@/ui/icon.tsx';
+import { Loading, Tap } from '@/ui/kit.tsx';
 import { fonts } from '@/ui/theme.ts';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -41,6 +42,14 @@ function Navigator() {
     headerStyle: { backgroundColor: colors.bg },
     headerTitleStyle: { color: colors.text, fontFamily: fonts.serif, fontWeight: '700' as const, fontSize: 18 },
     headerTintColor: colors.math,
+    // Na web o voltar padrão tem 30 px; no celular fica o do sistema.
+    headerLeft: Platform.OS === 'web'
+      ? ({ canGoBack }: { canGoBack?: boolean }) => (canGoBack ? (
+          <Tap role="button" accessibilityLabel="Voltar" onPress={() => router.back()} style={{ alignItems: 'center' }}>
+            <Icon name="chevron_left" size={24} color={colors.math} />
+          </Tap>
+        ) : null)
+      : undefined,
   };
   return (
     <ThemeProvider value={navTheme}>

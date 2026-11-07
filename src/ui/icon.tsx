@@ -13,7 +13,7 @@ const SF: Record<string, SFSymbol> = {
   format_quote: 'quote.opening', bookmark: 'bookmark', admin_panel_settings: 'person.badge.key', shield: 'checkmark.shield',
   music_note: 'music.note', music_off: 'speaker.slash', volume_up: 'speaker.wave.2', volume_off: 'speaker.slash.fill',
   celebration: 'party.popper', emoji_events: 'trophy', volume_down: 'speaker.wave.1', graphic_eq: 'waveform',
-  headphones: 'headphones', close: 'xmark',
+  headphones: 'headphones', close: 'xmark', share: 'square.and.arrow.up',
 };
 
 export type IconName = keyof typeof SF;

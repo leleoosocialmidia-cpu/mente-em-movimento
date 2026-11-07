@@ -28,6 +28,16 @@ export function daySummary(challenges: DailyChallenge[], date: LocalDate) {
   return out;
 }
 
+export type HistoryFilter = 'all' | 'errors' | 'pending';
+
+/** Mantém só os conjuntos que combinam com o filtro e remove os dias que ficam sem nenhum. */
+export function filterHistoryDays<D extends { sets: { done: number; correct: number }[] }>(days: D[], filter: HistoryFilter): D[] {
+  if (filter === 'all') return days;
+  return days
+    .map((d) => ({ ...d, sets: d.sets.filter((s) => (filter === 'errors' ? s.done > s.correct : s.done < 3)) }))
+    .filter((d) => d.sets.length > 0);
+}
+
 /**
  * Indicadores pessoais. "Concluído" exige resposta enviada (matemática) ou conclusão marcada
  * (reflexão); abrir a tela não conta. "Abandonado" = iniciado/atribuído em dia que já passou.

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
 import { evaluate, formatResult, type AngleMode } from '../lib/calculator.ts';
 import { useApp } from '../state/app-context.tsx';
-import { Button, T } from './kit.tsx';
+import { Button, T, Tap } from './kit.tsx';
 import { radius, space } from './theme.ts';
 
 type Key = { label: string; a11y: string; insert?: string; action?: 'clear' | 'back' | 'eq' | 'angle' | 'inv' };
@@ -63,7 +63,7 @@ export function Calculator({ onUse }: { onUse?: (value: string) => void }) {
 
   return (
     <View style={{ gap: space.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.md, backgroundColor: colors.surface }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: space.sm }}>
         <T v="label">Calculadora científica</T>
         <T v="small">{angle === 'deg' ? 'Ângulos em graus' : 'Ângulos em radianos'}</T>
       </View>
@@ -76,26 +76,27 @@ export function Calculator({ onUse }: { onUse?: (value: string) => void }) {
         placeholderTextColor={colors.muted}
         autoCapitalize="none"
         autoCorrect={false}
+        keyboardType="numbers-and-punctuation"
         style={{ fontSize: 22, textAlign: 'right', color: colors.text, backgroundColor: colors.surfaceAlt, borderRadius: radius.sm, padding: space.sm, minHeight: 48 }}
       />
       {error ? <T v="small" color={colors.danger} role="alert" style={{ textAlign: 'right' }}>{error}</T> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4 }}>
         {KEYS.map((k) => {
           const strong = k.action === 'eq';
           const label = k.action === 'angle' ? angle.toUpperCase() : k.label;
           return (
-            <Pressable
+            <Tap
               key={k.a11y}
               role="button"
               accessibilityLabel={k.action === 'angle' ? `modo ${angle === 'deg' ? 'graus' : 'radianos'}, ${k.a11y}` : k.a11y}
               onPress={() => press(k)}
               style={({ pressed }) => ({
-                width: '18.5%', minHeight: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center',
+                width: '18%', borderRadius: radius.sm, alignItems: 'center',
                 backgroundColor: strong ? colors.math : /^[\d,]$/.test(k.label) ? colors.surfaceAlt : colors.mathSoft,
                 opacity: pressed ? 0.7 : 1,
               })}>
               <T v="small" color={strong ? colors.onAccent : colors.text} style={{ fontWeight: '600' }}>{label}</T>
-            </Pressable>
+            </Tap>
           );
         })}
       </View>

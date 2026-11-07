@@ -13,6 +13,9 @@ import { fonts, MAX_WIDTH, radius, space } from './theme.ts';
 // Transição CSS (só web) para hover/toque suaves; no celular o toque já tem resposta nativa.
 const smoothWeb = { transitionProperty: 'transform, background-color, opacity, border-color', transitionDuration: '160ms', transitionTimingFunction: 'ease-out' } as unknown;
 
+// `focused` só é informado na web; no nativo o anel nunca entra.
+const focusRing = (color: string) => ({ outlineColor: color, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2, zIndex: 1 }) as ViewStyle;
+
 type Variant ='display' | 'title' | 'heading' | 'body' | 'reading' | 'small' | 'label' | 'quote';
 
 const sizes: Record<Variant, TextStyle> = {
@@ -87,6 +90,34 @@ export function Section({ label, title, right, children }: { label?: string; tit
   );
 }
 
+type TapState = { pressed: boolean; hovered?: boolean; focused?: boolean };
+
+/** Pressable da casa: alvo mínimo de 44 pt e anel de foco na web. */
+export function Tap({ style, ringColor, ...rest }: {
+  style?: StyleProp<ViewStyle> | ((s: TapState) => StyleProp<ViewStyle>); ringColor?: string;
+} & Omit<PressableProps, 'style'>) {
+  const { colors } = useApp();
+  return (
+    <Pressable
+      {...rest}
+      style={(s: TapState) => [styles.tap, typeof style === 'function' ? style(s) : style, s.focused && focusRing(ringColor ?? colors.math)]}
+    />
+  );
+}
+
+/** Link de texto: mesmo com fonte pequena, o alvo tem 44 pt de altura. */
+export function TextLink({ children, v = 'small', color, style, ...rest }: {
+  children: ReactNode; v?: Variant; color?: string; style?: StyleProp<ViewStyle>;
+} & Omit<PressableProps, 'style' | 'children'>) {
+  const { colors } = useApp();
+  const c = color ?? colors.math;
+  return (
+    <Tap role="link" ringColor={c} style={style} {...rest}>
+      <T v={v} color={c} style={{ textDecorationLine: 'underline' }}>{children}</T>
+    </Tap>
+  );
+}
+
 export function Button({
   title, onPress, kind = 'primary', tone = 'math', disabled, busy, style, accessibilityHint, icon, iconRight, size = 'md', ...rest
 }: {
@@ -108,23 +139,23 @@ export function Button({
       onPress={onPress}
       style={({ pressed, hovered, focused }: { pressed: boolean; hovered?: boolean; focused?: boolean }) => [
         styles.button,
-        size === 'sm' && { minHeight: 36, paddingHorizontal: space.md },
+        size === 'sm' && { paddingHorizontal: space.md },
         kind === 'ghost' && { paddingHorizontal: space.sm },
         { alignSelf: narrow && kind !== 'ghost' && size === 'md' ? 'stretch' : 'flex-start' },
         { backgroundColor: bg, borderColor: kind === 'secondary' ? colors.border : 'transparent' },
         { opacity: disabled ? 0.45 : pressed ? 0.85 : 1, transform: [{ scale: pressed && !disabled ? 0.97 : 1 }] },
         Platform.OS === 'web' && (smoothWeb as ViewStyle),
         hovered && !disabled && (kind === 'primary' ? { opacity: 0.92 } : { backgroundColor: tone === 'math' ? colors.mathSoft : colors.reflectionSoft }),
-        focused && ({ outlineColor: accent, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 } as ViewStyle),
+        focused && focusRing(accent),
         style,
       ]}
       {...rest}>
       {busy ? (
         <ActivityIndicator color={fg} />
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 }}>
           {icon ? <Icon name={icon} size={18} color={fg} /> : null}
-          <T v="heading" color={fg} style={{ fontSize: size === 'sm' ? 14 : 15 }}>{title}</T>
+          <T v="heading" color={fg} style={{ fontSize: size === 'sm' ? 14 : 15, flexShrink: 1, textAlign: 'center' }}>{title}</T>
           {iconRight ? <Icon name={iconRight} size={18} color={fg} /> : null}
         </View>
       )}
@@ -147,7 +178,7 @@ export function Field({ label, hint, error, ...props }: { label: string; hint?: 
         onBlur={(e) => { setFocused(false); props.onBlur?.(e); }}
         style={[
           styles.input,
-          { color: colors.text, backgroundColor: colors.surface, fontSize: 16 * (profile?.fontScale ?? 1) },
+          { color: colors.text, backgroundColor: colors.surface, fontSize: Math.max(16, 16 * (profile?.fontScale ?? 1)) }, // menos de 16 faz o iPhone dar zoom na web
           { borderColor: error ? colors.danger : focused ? colors.math : colors.border, borderWidth: focused ? 2 : 1 },
           { outlineStyle: 'none' } as unknown as TextStyle, // a borda mais grossa já indica o foco na web
           props.multiline && { minHeight: 140, textAlignVertical: 'top' },
@@ -167,7 +198,11 @@ export function SwitchRow({ label, value, onChange, hint }: { label: string; val
         <T>{label}</T>
         {hint ? <T v="small">{hint}</T> : null}
       </View>
-      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: colors.math, false: colors.border }} />
+      <View style={styles.tap}>
+        <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: colors.math, false: colors.border }} />
+        {/* O interruptor da web tem 20 px de altura: esta camada só amplia o clique; o teclado continua indo direto a ele. */}
+        {Platform.OS === 'web' ? <Pressable aria-hidden tabIndex={-1} onPress={() => onChange(!value)} style={StyleSheet.absoluteFill} /> : null}
+      </View>
     </View>
   );
 }
@@ -210,6 +245,7 @@ export function friendlyError(message: string): string {
   if (/Invalid login credentials/i.test(message)) return 'E-mail ou senha incorretos.';
   if (/already registered/i.test(message)) return 'Já existe uma conta com este e-mail.';
   if (/Password should be/i.test(message)) return 'A senha precisa ter pelo menos 8 caracteres.';
+  if (/get_past_quota|unlock_past_exercise/.test(message)) return 'Exercícios de dias anteriores estão indisponíveis agora. Os de hoje e o histórico concluído continuam abertos.';
   if (/rate limit/i.test(message)) return 'Muitas tentativas seguidas. Aguarde alguns minutos.';
   return message;
 }
@@ -217,13 +253,13 @@ export function friendlyError(message: string): string {
 export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
   const { colors } = useApp();
   return (
-    <Pressable
+    <Tap
       role={onPress ? 'button' : undefined}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={[styles.chip, { borderColor: selected ? colors.math : colors.border, backgroundColor: selected ? colors.mathSoft : 'transparent' }]}>
       <T v="small" color={selected ? colors.math : colors.muted} style={{ fontWeight: '600' }}>{label}</T>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -254,10 +290,11 @@ export const styles = StyleSheet.create({
   scroll: { flexGrow: 1, alignItems: 'center', paddingBottom: space.xxl },
   inner: { width: '100%', paddingHorizontal: space.md, paddingTop: space.lg, gap: space.lg },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: space.lg, gap: space.md },
-  button: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  tap: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
+  button: { minHeight: 44, minWidth: 44, maxWidth: '100%', paddingHorizontal: space.lg, borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   input: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 12, minHeight: 48 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs },
   notice: { borderRadius: radius.md, padding: space.md, gap: space.sm, flexDirection: 'row', alignItems: 'flex-start' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.sm, minHeight: 240 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: space.md, paddingVertical: 6, minHeight: 36, justifyContent: 'center' },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: space.md, paddingVertical: 6, maxWidth: '100%' },
 });

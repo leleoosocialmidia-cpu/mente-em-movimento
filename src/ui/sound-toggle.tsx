@@ -1,9 +1,9 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { HOME_TRACKS, MUSIC, setSoundPrefs, useSoundPrefs } from '../services/sound.ts';
 import { useApp } from '../state/app-context.tsx';
 import { Icon, type IconName } from './icon.tsx';
-import { Chip, T } from './kit.tsx';
+import { Chip, T, Tap } from './kit.tsx';
 import { radius, space } from './theme.ts';
 
 const STEPS = 5;
@@ -19,14 +19,14 @@ export function SoundToggle({ musicLabel, chooser }: { musicLabel: string; choos
   const level = Math.round(volume * STEPS);
 
   const iconBtn = (icon: IconName, label: string, on: boolean, onPress: () => void, role: 'switch' | 'button' = 'switch') => (
-    <Pressable role={role} accessibilityState={role === 'switch' ? { checked: on } : undefined} accessibilityLabel={label} onPress={onPress}
-      style={({ hovered }: { hovered?: boolean }) => ({ padding: 8, borderRadius: radius.md, backgroundColor: hovered ? colors.surfaceAlt : 'transparent' })}>
+    <Tap role={role} accessibilityState={role === 'switch' ? { checked: on } : undefined} accessibilityLabel={label} onPress={onPress}
+      style={({ hovered }: { hovered?: boolean }) => ({ alignItems: 'center', borderRadius: radius.md, backgroundColor: hovered ? colors.surfaceAlt : 'transparent' })}>
       <Icon name={icon} size={20} color={on ? colors.math : colors.muted} />
-    </Pressable>
+    </Tap>
   );
 
   return (
-    <View style={{ gap: space.sm }}>
+    <View style={{ gap: space.sm, maxWidth: '100%' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
         {iconBtn(music ? 'music_note' : 'music_off', `Música de fundo (${musicLabel}): ${music ? 'tocando, toque para silenciar' : 'silenciada, toque para ligar'}`,
           music, () => setSoundPrefs({ music: !music }))}
@@ -37,10 +37,13 @@ export function SoundToggle({ musicLabel, chooser }: { musicLabel: string; choos
           accessibilityValue={{ min: 0, max: STEPS, now: music ? level : 0, text: music ? `${level * 20}%` : 'mudo' }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => setSoundPrefs({ volume: clamp(volume + (e.nativeEvent.actionName === 'increment' ? 1 : -1) / STEPS), music: true })}
-          style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, paddingHorizontal: 4 }}>
+          style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 1 }}>
           {Array.from({ length: STEPS }, (_, i) => (
-            <Pressable key={i} accessibilityElementsHidden importantForAccessibility="no" onPress={() => setSoundPrefs({ volume: (i + 1) / STEPS, music: true })}
-              hitSlop={6} style={{ width: 8, height: 8 + i * 4, borderRadius: 2, backgroundColor: music && i < level ? colors.math : colors.border }} />
+            // Clique rápido no nível, fora do teclado e do leitor de tela: os botões de diminuir e aumentar já fazem o mesmo com alvo cheio.
+            <Tap key={i} accessibilityElementsHidden importantForAccessibility="no" tabIndex={-1} onPress={() => setSoundPrefs({ volume: (i + 1) / STEPS, music: true })}
+              style={{ width: 14, minWidth: 14, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 10 }}>
+              <View style={{ width: 8, height: 8 + i * 4, borderRadius: 2, backgroundColor: music && i < level ? colors.math : colors.border }} />
+            </Tap>
           ))}
         </View>
         {iconBtn('volume_up', 'Aumentar volume da música', music, () => setSoundPrefs({ volume: clamp(volume + 1 / STEPS), music: true }), 'button')}

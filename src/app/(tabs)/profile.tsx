@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useApp } from '@/state/app-context.tsx';
 import { Icon, type IconName } from '@/ui/icon.tsx';
-import { Button, Card, Chip, Field, Notice, Screen, T, useAsync } from '@/ui/kit.tsx';
+import { Button, Card, Chip, Field, Notice, Screen, T, Tap, useAsync } from '@/ui/kit.tsx';
 import { space } from '@/ui/theme.ts';
 
 export default function ProfileTab() {
@@ -51,7 +51,7 @@ export default function ProfileTab() {
           ['shield', 'Privacidade e seus dados', '/privacy'],
           ...(profile!.isAdmin ? [['admin_panel_settings', 'Administração de conteúdo', '/admin']] : []),
         ] as [IconName, string, string][]).map(([icon, label, href], n) => (
-          <Pressable key={href} role="link" onPress={() => router.push(href as never)}
+          <Tap key={href} role="link" onPress={() => router.push(href as never)}
             style={({ hovered }: { hovered?: boolean }) => ({
               flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: 10,
               backgroundColor: hovered ? colors.surfaceAlt : 'transparent', borderTopWidth: n ? 1 : 0, borderColor: colors.border,
@@ -59,7 +59,7 @@ export default function ProfileTab() {
             <Icon name={icon} color={colors.math} />
             <T style={{ flex: 1 }}>{label}</T>
             <Icon name="chevron_right" color={colors.muted} />
-          </Pressable>
+          </Tap>
         ))}
       </Card>
       <Button title={repo!.mode === 'demo' ? 'Sair da demonstração' : 'Sair'} kind="ghost" onPress={signOut} />

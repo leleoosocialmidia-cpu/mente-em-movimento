@@ -42,9 +42,9 @@ export default function Admin() {
 
   const statusButtons = (entity: 'question' | 'reflection', id: string, status: string) => (
     <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
-      {status !== 'approved' ? <Chip label="Aprovar" onPress={() => act(() => adminSetStatus(entity, id, 'approved'), 'Publicado.')} /> : null}
-      {status !== 'archived' ? <Chip label="Arquivar" onPress={() => act(() => adminSetStatus(entity, id, 'archived'), 'Arquivado.')} /> : null}
-      <Chip label="Editar" onPress={() => router.push({ pathname: entity === 'question' ? '/admin/question' : '/admin/reflection', params: { id } })} />
+      {status !== 'approved' ? <Button title="Aprovar" kind="secondary" size="sm" onPress={() => act(() => adminSetStatus(entity, id, 'approved'), 'Publicado.')} /> : null}
+      {status !== 'archived' ? <Button title="Arquivar" kind="secondary" size="sm" onPress={() => act(() => adminSetStatus(entity, id, 'archived'), 'Arquivado.')} /> : null}
+      <Button title="Editar" kind="secondary" size="sm" onPress={() => router.push({ pathname: entity === 'question' ? '/admin/question' : '/admin/reflection', params: { id } })} />
     </View>
   );
 
@@ -67,8 +67,8 @@ export default function Admin() {
         </View>
         <Field label="Rascunho com IA (opcional)" hint="Ex.: 'porcentagem com descontos' ou 'Hannah Arendt e o juízo'. O rascunho entra em revisão; nada é publicado sem aprovação humana." value={aiTopic} onChangeText={setAiTopic} />
         <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
-          <Chip label="Gerar questão" onPress={() => act(() => adminGenerateDraft('question', aiTopic), 'Rascunho criado e enviado para revisão.')} />
-          <Chip label="Gerar reflexão" onPress={() => act(() => adminGenerateDraft('reflection', aiTopic), 'Rascunho criado e enviado para revisão.')} />
+          <Button title="Gerar questão" kind="secondary" size="sm" onPress={() => act(() => adminGenerateDraft('question', aiTopic), 'Rascunho criado e enviado para revisão.')} />
+          <Button title="Gerar reflexão" kind="secondary" size="sm" tone="reflection" onPress={() => act(() => adminGenerateDraft('reflection', aiTopic), 'Rascunho criado e enviado para revisão.')} />
         </View>
       </Card>
       <Card>
@@ -76,8 +76,8 @@ export default function Admin() {
         <T v="small">Concede ou retira o Premium pelo e-mail da conta (até haver integração de pagamento).</T>
         <Field label="E-mail do usuário" value={planEmail} onChangeText={setPlanEmail} autoCapitalize="none" inputMode="email" />
         <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
-          <Chip label="Ativar Premium" onPress={() => act(() => adminSetPlan(planEmail, true), 'Premium ativado.')} />
-          <Chip label="Retirar Premium" onPress={() => act(() => adminSetPlan(planEmail, false), 'Premium retirado.')} />
+          <Button title="Ativar Premium" kind="secondary" size="sm" onPress={() => act(() => adminSetPlan(planEmail, true), 'Premium ativado.')} />
+          <Button title="Retirar Premium" kind="secondary" size="sm" onPress={() => act(() => adminSetPlan(planEmail, false), 'Premium retirado.')} />
         </View>
       </Card>
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}

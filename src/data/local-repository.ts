@@ -2,14 +2,16 @@
 // Implementa as mesmas garantias do banco (unicidade por dia, idempotência das tentativas)
 // para que o comportamento seja igual nos dois modos.
 import { checkAnswer } from '../domain/answers.ts';
+import { isLocalDate } from '../domain/dates.ts';
 import { moreVariants, variantById } from '../domain/generators.ts';
 import { DEFAULT_PREFS } from '../domain/notifications.ts';
+import { PAST_EXERCISE_LIMIT, pastAccess, pastQuotaDay, unlockedToday, type PastUnlock } from '../domain/past-exercises.ts';
 import { PremiumRequiredError } from '../services/daily-service.ts';
 import type { AttemptRecord, LocalDate, MathQuestion, NotificationPrefs } from '../domain/types.ts';
 import { LEVELS, QUESTIONS, TOPICS } from '../content/math.ts';
 import { REFLECTIONS } from '../content/reflections.ts';
 import type {
-  AttemptInput, AttemptResult, Content, DailyChallenge, DailyReflection, Note, Profile, PublicQuestion, Repository, SetReviewItem,
+  AttemptInput, AttemptResult, Content, DailyChallenge, DailyReflection, Note, PastQuota, Profile, PublicQuestion, Repository, SetReviewItem,
 } from './types.ts';
 
 export interface KeyValueStore {
@@ -29,6 +31,7 @@ interface State {
   notes: Note[];
   prefs: NotificationPrefs;
   extra: string[]; // variações geradas sob demanda (ids gen.<gerador>.<semente>)
+  pastUnlocks: PastUnlock[];
 }
 
 const KEY = 'mente-em-movimento.demo.v1';
@@ -72,6 +75,7 @@ export class LocalRepository implements Repository {
       }
       s.profile.plan ??= 'free';
       s.extra ??= [];
+      s.pastUnlocks ??= [];
       for (const n of s.notes) n.favorite ??= false;
       return s;
     }
@@ -91,7 +95,7 @@ export class LocalRepository implements Repository {
         isAdmin: false,
         plan: 'free',
       },
-      attempts: [], challenges: [], reflections: [], favorites: [], notes: [], prefs: DEFAULT_PREFS, extra: [],
+      attempts: [], challenges: [], reflections: [], favorites: [], notes: [], prefs: DEFAULT_PREFS, extra: [], pastUnlocks: [],
     };
   }
 
@@ -147,8 +151,11 @@ export class LocalRepository implements Repository {
     return this.tx((s) => {
       const set = () => s.challenges.filter((c) => c.localDate === localDate && c.level === level).sort((a, b) => a.position - b.position);
       if (set().length) return set();
-      if (localDate > this.today(s)) throw new Error('Data futura');
+      if (!isLocalDate(localDate)) throw new Error('Data inválida');
+      const today = this.today(s);
+      if (localDate > today) throw new Error('Data futura');
       if (s.profile.plan !== 'premium' && s.challenges.some((c) => c.localDate === localDate)) throw new PremiumRequiredError();
+      if (localDate < today && !this.unlimited(s) && unlockedToday(today, s.pastUnlocks).length >= PAST_EXERCISE_LIMIT) throw new PremiumRequiredError('past');
       const levelOf = new Map(TOPICS.map((t) => [t.id, t.levelId]));
       const ok = new Set(questionIds).size === 3 &&
         questionIds.every((id) => {
@@ -170,6 +177,22 @@ export class LocalRepository implements Repository {
     });
   }
 
+  getPastQuota() {
+    return this.read((s): PastQuota => ({ unlocked: unlockedToday(this.today(s), s.pastUnlocks) }));
+  }
+
+  unlockPastExercise(challengeId: string) {
+    return this.tx((s): PastQuota => {
+      const challenge = s.challenges.find((c) => c.id === challengeId);
+      if (!challenge) throw new Error('Desafio inválido');
+      const today = this.today(s);
+      const access = pastAccess({ unlimited: this.unlimited(s), today, challenge, unlocks: s.pastUnlocks });
+      if (access === 'exhausted') throw new PremiumRequiredError('past');
+      if (access === 'spend') s.pastUnlocks.push({ usedOn: pastQuotaDay(today, s.pastUnlocks), challengeId });
+      return { unlocked: unlockedToday(today, s.pastUnlocks) };
+    });
+  }
+
   submitAttempt(input: AttemptInput): Promise<AttemptResult> {
     return this.tx((s) => {
       const q = findQuestion(input.questionId);
@@ -184,6 +207,9 @@ export class LocalRepository implements Repository {
 
       const challenge = input.dailyId ? s.challenges.find((c) => c.id === input.dailyId) : undefined;
       if (input.kind === 'daily' && (!challenge || challenge.questionId !== q.id)) throw new Error('Desafio inválido');
+      if (input.kind === 'daily' && ['spend', 'exhausted'].includes(pastAccess({ unlimited: this.unlimited(s), today: this.today(s), challenge: challenge!, unlocks: s.pastUnlocks }))) {
+        throw new PremiumRequiredError('past');
+      }
       const correct = checkAnswer(q.answer, input.answer);
       // Só a primeira tentativa conta para o registro do dia; as seguintes são prática.
       const isPractice = input.kind !== 'daily' || challenge!.status === 'completed';
@@ -216,6 +242,10 @@ export class LocalRepository implements Repository {
         };
       });
     });
+  }
+
+  private unlimited(s: State) {
+    return s.profile.plan === 'premium' || s.profile.isAdmin;
   }
 
   private today(s: State): LocalDate {

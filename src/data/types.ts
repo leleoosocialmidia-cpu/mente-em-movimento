@@ -74,6 +74,11 @@ export interface SetReviewItem {
   alternativeMethod?: string;
 }
 
+/** Saldo de exercícios de dias anteriores no dia do usuário, calculado por quem guarda o registro. */
+export interface PastQuota {
+  unlocked: string[]; // ids de DailyChallenge liberados hoje
+}
+
 export interface Note {
   reflectionId: string;
   text: string;
@@ -99,6 +104,9 @@ export interface Repository {
   /** Idempotente: se o conjunto (data, nível) já existe, devolve o existente (unicidade no armazenamento). */
   claimDailySet(localDate: LocalDate, level: number, questionIds: string[]): Promise<DailyChallenge[]>;
   markChallengeStarted(id: string): Promise<void>;
+  getPastQuota(): Promise<PastQuota>;
+  /** Gasta 1 do saldo; repetir não gasta de novo. Sem saldo: PremiumRequiredError('past'). */
+  unlockPastExercise(challengeId: string): Promise<PastQuota>;
   submitAttempt(input: AttemptInput): Promise<AttemptResult>;
   /** Gabaritos e resoluções do conjunto; null enquanto os 3 não forem respondidos. */
   getSetReview(localDate: LocalDate, level: number): Promise<SetReviewItem[] | null>;

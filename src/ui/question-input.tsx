@@ -1,8 +1,8 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { PublicQuestion } from '../data/types.ts';
 import { useApp } from '../state/app-context.tsx';
-import { Field, T } from './kit.tsx';
+import { Field, T, Tap } from './kit.tsx';
 import { radius, space } from './theme.ts';
 
 /** Alternativas (radio) ou campo numérico, conforme o tipo da questão. */
@@ -16,7 +16,7 @@ export function QuestionInput({
         {question.options.map((o) => {
           const selected = value === o.id;
           return (
-            <Pressable
+            <Tap
               key={o.id}
               role="radio"
               accessibilityState={{ checked: selected, disabled }}
@@ -28,7 +28,7 @@ export function QuestionInput({
               }}>
               <T v="heading" color={selected ? colors.math : colors.muted}>{o.id.toUpperCase()}</T>
               <T style={{ flex: 1 }}>{o.text}</T>
-            </Pressable>
+            </Tap>
           );
         })}
       </View>
@@ -41,7 +41,8 @@ export function QuestionInput({
       value={value}
       onChangeText={onChange}
       editable={!disabled}
-      inputMode="text"
+      // Só o iOS tem este teclado (dígitos com vírgula, barra e sinal); Android e web seguem no teclado de texto porque o numérico não tem "/".
+      keyboardType="numbers-and-punctuation"
       autoCorrect={false}
       autoCapitalize="none"
       maxLength={60}

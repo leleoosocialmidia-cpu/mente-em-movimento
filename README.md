@@ -126,7 +126,7 @@ Depois saia e entre de novo; o item **Administração de conteúdo** aparece no 
 
 ## 9. Plano Premium
 
-O plano gratuito faz 3 exercícios por dia. O Premium não tem limite e pode favoritar anotações.
+O plano gratuito faz 3 exercícios por dia e, além deles, até 3 de dias anteriores por dia, sem acumular. O Premium não tem limite e pode favoritar anotações.
 As duas regras são validadas no banco. Ainda **não há pagamento integrado**: o admin concede o
 Premium em *Administração → Plano Premium* (pelo e-mail) ou por SQL:
 

@@ -1,8 +1,11 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { Platform, Share, useWindowDimensions, View } from 'react-native';
 
+import type { SetReviewItem } from '@/data/types.ts';
 import { localDateIn } from '@/domain/dates.ts';
+import { PAST_EXERCISE_LIMIT } from '@/domain/past-exercises.ts';
+import { buildHelpMessage } from '@/lib/help-message.ts';
 import { newIdempotencyKey, PremiumRequiredError } from '@/services/daily-service.ts';
 import { useApp } from '@/state/app-context.tsx';
 import { Calculator } from '@/ui/calculator.tsx';
@@ -13,6 +16,7 @@ import { SoundToggle } from '@/ui/sound-toggle.tsx';
 import { QuestionInput } from '@/ui/question-input.tsx';
 import { Button, Card, ErrorState, Loading, Notice, Screen, T, friendlyError, useAsync } from '@/ui/kit.tsx';
 import { goHome } from '@/ui/nav.ts';
+import { openPaywall } from '@/ui/premium-gate.ts';
 import { levelColors, space } from '@/ui/theme.ts';
 
 const DIFF = ['', 'Muito fácil', 'Fácil', 'Médio', 'Difícil', 'Desafiador'];
@@ -44,6 +48,7 @@ export default function Challenge() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [showCalc, setShowCalc] = useState(false);
+  const [help, setHelp] = useState<{ position: number; tone: 'success' | 'danger'; text: string }>();
   // Chave por exercício: reenviar após falha de rede não duplica a resposta.
   const keys = useRef<Record<string, string>>({});
 
@@ -55,17 +60,26 @@ export default function Challenge() {
   const firstPending = Math.max(0, states.findIndex((s) => !s.done));
   const i = index ?? (allDone ? 3 : firstPending); // 3 = tela de resolução
   const item = items[i];
+  const quota = data.data?.set.quota;
+  const balance = quota ? PAST_EXERCISE_LIMIT - quota.unlocked.length : 0;
 
   const review = useAsync(async () => (allDone ? repo!.getSetReview(date, level) : null), [allDone, repo, date, level]);
 
   useEffect(() => {
-    if (item && item.challenge.status === 'assigned' && !(item.challenge.id in results)) {
+    if (item && !item.locked && item.challenge.status === 'assigned' && !(item.challenge.id in results)) {
       repo!.markChallengeStarted(item.challenge.id).catch(() => undefined);
     }
   }, [item, repo, results]);
 
   if (data.loading) return <Loading />;
-  if (data.error) return <ErrorState message={data.error} onRetry={data.reload} />;
+  if (data.error) {
+    return (
+      <Screen>
+        <Button title="Início" icon="home" kind="ghost" size="sm" style={{ alignSelf: 'flex-start' }} onPress={goHome} accessibilityLabel="Voltar para o início" />
+        <ErrorState message={data.error} onRetry={data.reload} />
+      </Screen>
+    );
+  }
   const levelName = data.data!.content.levels.find((l) => l.id === level)?.name;
   const color = levelColors[scheme][level - 1];
 
@@ -85,14 +99,50 @@ export default function Challenge() {
       if (states.filter((s) => s.done).length + 1 === 3) setTimeout(() => playEffect('complete'), 650); // conjunto concluído
       bump();
     } catch (e) {
+      if (e instanceof PremiumRequiredError) return data.reload(); // o dia virou com a tela aberta: volta a mostrar o saldo
       setError(friendlyError((e as Error).message));
     } finally {
       setBusy(false);
     }
   }
 
+  async function unlock() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await service!.unlockPast(item!.challenge.id);
+      data.reload();
+    } catch (e) {
+      if (e instanceof PremiumRequiredError) return data.reload(); // outra aba gastou o saldo
+      setError(friendlyError((e as Error).message));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const answerText = (r: SetReviewItem) =>
+    items.find((x) => x.question.id === r.questionId)?.question.options?.find((o) => o.id === r.answer)?.text ?? r.answer;
+
+  // Só abre a folha de compartilhar do sistema: quem envia, e para quem, é o usuário.
+  async function askHelp(r: SetReviewItem) {
+    const message = buildHelpMessage({ statement: r.statement, yourAnswer: answerText(r), correctAnswer: r.correctAnswer });
+    setHelp(undefined);
+    try {
+      await Share.share({ message });
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return; // a pessoa desistiu de compartilhar
+      try {
+        if (Platform.OS !== 'web') throw e;
+        await navigator.clipboard.writeText(message);
+        setHelp({ position: r.position, tone: 'success', text: 'Mensagem copiada. Cole no aplicativo que preferir.' });
+      } catch {
+        setHelp({ position: r.position, tone: 'danger', text: 'Não foi possível compartilhar agora. Tente de novo.' });
+      }
+    }
+  }
+
   const nav = (
-    <View style={{ flexDirection: 'row', gap: space.sm, justifyContent: 'space-between', borderTopWidth: 1, borderColor: colors.border, paddingTop: space.md }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'space-between', borderTopWidth: 1, borderColor: colors.border, paddingTop: space.md }}>
       <Button title="Anterior" icon="chevron_left" kind="ghost" size="sm" disabled={i === 0} onPress={() => { setError(undefined); setIndex(i - 1); }} />
       {i < 2 ? <Button title="Próximo" iconRight="chevron_right" kind="ghost" size="sm" onPress={() => { setError(undefined); setIndex(i + 1); }} /> : null}
       {i === 2 ? <Button title={allDone ? 'Ver como resolver' : 'Resumo'} iconRight="chevron_right" kind="ghost" size="sm" onPress={() => setIndex(3)} /> : null}
@@ -103,8 +153,8 @@ export default function Challenge() {
     <View role="tablist" style={{ flexDirection: 'row', gap: space.xs }}>
       {states.map((s, n) => (
         <Button key={n} title={`${n + 1}`} size="sm" kind={n === i ? 'primary' : 'secondary'}
-          icon={s.done ? (s.correct ? 'check_circle' : 'cancel') : undefined}
-          accessibilityLabel={`Exercício ${n + 1}${s.done ? (s.correct ? ', acertou' : ', errou') : ', pendente'}`}
+          icon={s.done ? (s.correct ? 'check_circle' : 'cancel') : items[n].locked ? 'lock' : undefined}
+          accessibilityLabel={`Exercício ${n + 1}${s.done ? (s.correct ? ', acertou' : ', errou') : items[n].locked ? ', bloqueado' : ', pendente'}`}
           accessibilityState={{ selected: n === i }} onPress={() => setIndex(n)} />
       ))}
     </View>
@@ -113,7 +163,7 @@ export default function Challenge() {
   const header = (
     <View style={{ gap: space.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap', maxWidth: '100%' }}>
           <Button title="Início" icon="home" kind="ghost" size="sm" onPress={goHome} accessibilityLabel="Voltar para o início" />
           <SoundToggle musicLabel="Clássica (Bach)" />
         </View>
@@ -121,8 +171,9 @@ export default function Challenge() {
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />
-        <T v="label" color={colors.text}>Nível {level} · {levelName} · {new Date(`${date}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</T>
+        <T v="label" color={colors.text} style={{ flexShrink: 1 }}>Nível {level} · {levelName} · {new Date(`${date}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</T>
       </View>
+      {quota ? <T v="small" role="status">Saldo de dias anteriores: {balance} de {PAST_EXERCISE_LIMIT} hoje</T> : null}
     </View>
   );
 
@@ -162,12 +213,12 @@ export default function Challenge() {
               <Card>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                   <Icon name={r.correct ? 'check_circle' : 'cancel'} size={20} color={r.correct ? colors.success : colors.danger} />
-                  <T v="label" color={r.correct ? colors.success : colors.danger}>Exercício {r.position} · {r.correct ? 'você acertou' : 'você errou'}</T>
+                  <T v="label" color={r.correct ? colors.success : colors.danger} style={{ flexShrink: 1 }}>Exercício {r.position} · {r.correct ? 'você acertou' : 'você errou'}</T>
                 </View>
                 <T v="reading">{r.statement}</T>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
                   <T v="small" style={{ backgroundColor: colors.surfaceAlt, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
-                    Sua resposta: {items.find((x) => x.question.id === r.questionId)?.question.options?.find((o) => o.id === r.answer)?.text ?? r.answer}
+                    Sua resposta: {answerText(r)}
                   </T>
                   <T v="small" color={colors.success} style={{ backgroundColor: colors.successSoft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, fontWeight: '700' }}>
                     Correta: {r.correctAnswer}
@@ -183,6 +234,8 @@ export default function Challenge() {
                   </View>
                 ))}
                 {r.alternativeMethod ? <Notice><T v="small"><T v="small" style={{ fontWeight: '700' }}>Outra forma: </T>{r.alternativeMethod}</T></Notice> : null}
+                <Button title="Pedir ajuda" icon="share" kind="ghost" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => askHelp(r)} />
+                {help?.position === r.position ? <Notice tone={help.tone}>{help.text}</Notice> : null}
               </Card>
               </Appear>
             ))}
@@ -204,8 +257,22 @@ export default function Challenge() {
   const exercise = (
     <Card accent={color} style={{ flex: wide ? 1 : undefined }}>
       <T v="label">Exercício {i + 1} de 3 · {DIFF[item.question.difficulty]} · sem limite de tempo</T>
-      <FadeSwap key={`q-${id}`}><T v="reading" style={{ fontSize: 22, lineHeight: 34 }}>{item.question.statement}</T></FadeSwap>
-      {st.done ? (
+      {item.locked ? null : <FadeSwap key={`q-${id}`}><T v="reading" style={{ fontSize: 22, lineHeight: 34 }}>{item.question.statement}</T></FadeSwap>}
+      {item.locked ? (
+        balance > 0 ? (
+          <>
+            <T v="heading">Este exercício é de um dia anterior</T>
+            <T>Liberar usa 1 do seu saldo de hoje. Depois de liberado, reabrir hoje não gasta de novo. O saldo renova amanhã e não acumula.</T>
+            {error ? <Notice tone="danger">{error}</Notice> : null}
+            <Button title="Liberar este exercício" icon="lock" onPress={unlock} busy={busy} style={{ alignSelf: 'flex-start' }} />
+          </>
+        ) : (
+          <>
+            <Notice tone="danger">{`Você já usou os ${PAST_EXERCISE_LIMIT} exercícios de dias anteriores de hoje. O saldo renova amanhã. Com o Premium, não há limite.`}</Notice>
+            <Button title="Conhecer o Premium" icon="workspace_premium" onPress={() => openPaywall('past')} style={{ alignSelf: 'flex-start' }} />
+          </>
+        )
+      ) : st.done ? (
         <Feedback key={`fb-${id}`} kind={st.correct ? 'success' : 'error'}>
           <Notice tone={st.correct ? 'success' : 'danger'}>
             {st.correct ? 'Você acertou!' : 'Você errou. A resolução aparece depois do terceiro exercício.'}
@@ -230,7 +297,7 @@ export default function Challenge() {
       {nav}
     </Card>
   );
-  const calc = <Calculator onUse={st.done || item.question.options?.length ? undefined : (v) => setAnswers((x) => ({ ...x, [id]: v }))} />;
+  const calc = <Calculator onUse={st.done || item.locked || item.question.options?.length ? undefined : (v) => setAnswers((x) => ({ ...x, [id]: v }))} />;
 
   return (
     <Screen>

@@ -1,7 +1,7 @@
 import { Redirect, router } from 'expo-router';
 
 import { useApp } from '@/state/app-context.tsx';
-import { Card, ErrorState, Loading, Screen, T, useAsync } from '@/ui/kit.tsx';
+import { Card, ErrorState, Loading, Screen, T, TextLink, useAsync } from '@/ui/kit.tsx';
 import { READING_WIDTH } from '@/ui/theme.ts';
 
 export default function Favorites() {
@@ -20,7 +20,7 @@ export default function Favorites() {
       ) : null}
       {data.data!.map((r) => (
         <Card key={r.id} tone="reflection">
-          <T v="heading" role="link" onPress={() => router.push({ pathname: '/reflection/[id]', params: { id: r.id } })}>{r.title}</T>
+          <TextLink v="heading" color={colors.text} onPress={() => router.push({ pathname: '/reflection/[id]', params: { id: r.id } })}>{r.title}</TextLink>
           <T v="small">{r.author ?? 'Elaboração do app'} · {r.area}</T>
         </Card>
       ))}

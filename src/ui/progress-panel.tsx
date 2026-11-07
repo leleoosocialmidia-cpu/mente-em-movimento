@@ -7,7 +7,7 @@ import type { DailyChallenge } from '../data/types.ts';
 import { computeStats } from '../services/stats.ts';
 import { useApp } from '../state/app-context.tsx';
 import { Icon, type IconName } from './icon.tsx';
-import { Card, T, useAsync } from './kit.tsx';
+import { Card, T, Tap, useAsync } from './kit.tsx';
 import { levelColors, radius, space } from './theme.ts';
 
 const days = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`;
@@ -64,17 +64,18 @@ export function ProgressPanel({ today, challenges, onPickDate }: { today: string
       </View>
 
       <T v="label">Últimas 5 semanas · toque num dia para abri-lo</T>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, maxWidth: 7 * 30 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', maxWidth: 7 * 48 }}>
         {cal.map((d) => {
           const lvl = maxLevel.get(d);
           return (
-            <T key={d} role="button" onPress={() => onPickDate(d)}
+            // 7 colunas: abaixo de 390 px a célula fica mais estreita que 44, mantendo os 44 de altura.
+            <Tap key={d} role="button" onPress={() => onPickDate(d)}
               accessibilityLabel={`${d}${lvl ? `, nível ${lvl} concluído` : ', sem exercícios'}`}
-              style={{ width: 26, height: 26, borderRadius: 6, overflow: 'hidden', textAlign: 'center', lineHeight: 26, fontSize: 11,
-                backgroundColor: lvl ? levelColors[scheme][lvl - 1] : colors.surfaceAlt }}
-              color={lvl ? (scheme === 'dark' ? colors.bg : '#FFFFFF') : colors.muted}>
-              {Number(d.slice(8))}
-            </T>
+              style={{ width: `${100 / 7}%`, minWidth: 0, padding: 2 }}>
+              <View style={{ flex: 1, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: lvl ? levelColors[scheme][lvl - 1] : colors.surfaceAlt }}>
+                <T style={{ fontSize: 11, lineHeight: 16 }} color={lvl ? (scheme === 'dark' ? colors.bg : '#FFFFFF') : colors.muted}>{Number(d.slice(8))}</T>
+              </View>
+            </Tap>
           );
         })}
       </View>
@@ -87,8 +88,8 @@ export function ProgressPanel({ today, challenges, onPickDate }: { today: string
       ) : null}
       {s.byTopic.map((t) => (
         <View key={t.topicId} style={{ gap: 4 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <T v="small" color={colors.text}>{t.name}{t.mastered ? ' · dominado' : ''}</T>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
+            <T v="small" color={colors.text} style={{ flexShrink: 1 }}>{t.name}{t.mastered ? ' · dominado' : ''}</T>
             <T v="small">{Math.round(t.accuracy * 100)}% de {t.attempts}</T>
           </View>
           <Bar value={t.accuracy} color={colors.math} track={colors.mathSoft} label={`${t.name}: ${Math.round(t.accuracy * 100)}% de acertos`} />

@@ -2,7 +2,7 @@
 -- Usuários fictícios criados dentro da transação e descartados no rollback.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(59);
+select plan(71);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'ana.ficticia@exemplo.test', '{"display_name":"Ana (fictícia)","timezone":"America/Sao_Paulo"}'),
@@ -77,6 +77,28 @@ select throws_ok($$ insert into public.favorites (user_id, reflection_id) values
 select lives_ok($$ select public.mark_reflection((select id from public.daily_reflections), 'completed') $$, 'conclui reflexão sem anotação obrigatória');
 select throws_ok($$ update public.profiles set timezone = 'Marte/Base' $$, '22023', null, 'fuso inválido rejeitado');
 
+-- Dias anteriores no plano gratuito: 3 exercícios por dia local (o conjunto de hoje - 3 foi criado acima).
+select throws_ok($$ select public.submit_attempt('aaaaaaaa-0000-0000-0000-000000000005', 'b-dec-1', '1', 0, 'daily',
+  (select id from public.daily_challenges where local_date = public.user_today() - 3 and position = 1)) $$,
+  'P0001', null, 'dia anterior sem liberar: resposta recusada');
+select is(jsonb_array_length(public.unlock_past_exercise((select id from public.daily_challenges where local_date = public.user_today() - 3 and position = 1)) -> 'unlocked'),
+  1, 'liberar gasta 1 do saldo');
+select is(jsonb_array_length(public.unlock_past_exercise((select id from public.daily_challenges where local_date = public.user_today() - 3 and position = 1)) -> 'unlocked'),
+  1, 'liberar de novo não gasta');
+select lives_ok($$ select public.submit_attempt('aaaaaaaa-0000-0000-0000-000000000006', 'b-dec-1', '1', 0, 'daily',
+  (select id from public.daily_challenges where local_date = public.user_today() - 3 and position = 1)) $$, 'exercício liberado aceita resposta');
+select throws_ok($$ insert into public.past_exercise_unlocks (user_id, used_on, challenge_id) values ('11111111-1111-1111-1111-111111111111', public.user_today(),
+  (select id from public.daily_challenges where local_date = public.user_today() - 3 and position = 2)) $$, '42501', null, 'saldo não é gravado direto (RLS)');
+select is((select count(*)::int from public.claim_daily_set(public.user_today() - 2, 2::smallint, array['b-dec-1', 'b-frac-1', 'b-pct-1'])), 3, 'segundo dia anterior');
+select lives_ok($$ select public.unlock_past_exercise((select id from public.daily_challenges where local_date = public.user_today() - 2 and position = 1)) $$, 'libera exercício do segundo dia');
+select is((select count(*)::int from public.claim_daily_set(public.user_today() - 1, 2::smallint, array['b-dec-1', 'b-frac-1', 'b-pct-1'])), 3, 'terceiro dia anterior');
+select is(jsonb_array_length(public.unlock_past_exercise((select id from public.daily_challenges where local_date = public.user_today() - 1 and position = 1)) -> 'unlocked'),
+  3, 'três dias diferentes gastam o saldo inteiro');
+select throws_ok($$ select public.unlock_past_exercise((select id from public.daily_challenges where local_date = public.user_today() - 3 and position = 2)) $$,
+  'P0001', null, 'saldo esgotado: quarto exercício recusado');
+select throws_ok($$ select public.claim_daily_set(public.user_today() - 4, 2::smallint, array['b-dec-1', 'b-frac-1', 'b-pct-1']) $$,
+  'P0001', null, 'saldo esgotado: quarto dia recusado');
+
 -- ---------------------------------------------------------------- como Bruno (outro usuário)
 set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
 select is_empty($$ select * from public.notes $$, 'não lê anotações de outra conta');
@@ -113,6 +135,8 @@ select is((select text from public.notes), 'Anotação privada fictícia', 'anot
 select is(public.is_premium(), true, 'Premium ativo');
 select is((select count(*)::int from public.claim_daily_set(public.user_today(), 3::smallint, array['i-razao-1', 'i-r3-1', 'i-pot-1'])), 3,
   'Premium faz mais de 3 exercícios no dia');
+select lives_ok($$ select public.submit_attempt('aaaaaaaa-0000-0000-0000-000000000007', 'b-frac-1', '1', 0, 'daily',
+  (select id from public.daily_challenges where local_date = public.user_today() - 3 and position = 2)) $$, 'Premium responde dia anterior sem saldo');
 select lives_ok($$ update public.notes set favorite = true $$, 'Premium favorita anotação');
 select is((select favorite from public.notes), true, 'anotação marcada como favorita');
 select lives_ok($$ insert into public.favorites (user_id, reflection_id) values ('11111111-1111-1111-1111-111111111111', 'socrates-vida-examinada') $$,

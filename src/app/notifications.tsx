@@ -79,12 +79,12 @@ export default function NotificationsScreen() {
       <Card>
         <SwitchRow label="Receber notificações" value={prefs.enabled} onChange={(v) => set({ enabled: v })} />
         <SwitchRow label="Desafio de matemática" value={prefs.mathEnabled} onChange={(v) => set({ mathEnabled: v })} />
-        <Field label="Horário do aviso de matemática" value={prefs.mathAt} onChangeText={(v) => set({ mathAt: v })} maxLength={5} placeholder="08:00" />
+        <Field label="Horário do aviso de matemática" value={prefs.mathAt} onChangeText={(v) => set({ mathAt: v })} maxLength={5} placeholder="08:00" keyboardType="numbers-and-punctuation" />
         <SwitchRow label="Reflexão do dia" value={prefs.reflectionEnabled} onChange={(v) => set({ reflectionEnabled: v })} />
-        <Field label="Horário do aviso da reflexão" hint="Se os dois horários estiverem a até 30 minutos, você recebe um aviso só." value={prefs.reflectionAt} onChangeText={(v) => set({ reflectionAt: v })} maxLength={5} placeholder="08:00" />
+        <Field label="Horário do aviso da reflexão" hint="Se os dois horários estiverem a até 30 minutos, você recebe um aviso só." value={prefs.reflectionAt} onChangeText={(v) => set({ reflectionAt: v })} maxLength={5} placeholder="08:00" keyboardType="numbers-and-punctuation" />
         <T v="heading">Lembretes (até 2, só se algo estiver pendente)</T>
         {[0, 1].map((i) => (
-          <Field key={i} label={`Lembrete ${i + 1}`} hint="Deixe vazio para desativar." value={prefs.reminderTimes[i] ?? ''} maxLength={5}
+          <Field key={i} label={`Lembrete ${i + 1}`} hint="Deixe vazio para desativar." value={prefs.reminderTimes[i] ?? ''} maxLength={5} keyboardType="numbers-and-punctuation"
             onChangeText={(v) => {
               const r = [...prefs.reminderTimes];
               r[i] = v;

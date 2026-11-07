@@ -108,7 +108,7 @@ function ReflectionForm({ id, r }: { id?: string; r?: Reflection }) {
         <Field label="Críticas e interpretações (uma por linha)" value={f.critiques} onChangeText={set('critiques')} multiline />
         <Field label="Fontes" hint="Uma por linha: Obra | ano | localização | https://url | data de consulta (AAAA-MM-DD)" value={f.sources} onChangeText={set('sources')} multiline />
         <Field label="Leituras sugeridas" hint="Mesmo formato das fontes." value={f.furtherReading} onChangeText={set('furtherReading')} multiline />
-        <Field label="Publicar a partir de (opcional, AAAA-MM-DD)" value={f.publishFrom} onChangeText={set('publishFrom')} />
+        <Field label="Publicar a partir de (opcional, AAAA-MM-DD)" value={f.publishFrom} onChangeText={set('publishFrom')} keyboardType="numbers-and-punctuation" />
         {errors.length ? <Notice tone="danger">{errors.map((e) => `• ${e}`).join('\n')}</Notice> : null}
         {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
         <Button tone="reflection" title="Salvar para revisão" onPress={save} />

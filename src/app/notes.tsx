@@ -2,8 +2,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { formatSavedAt } from '@/lib/format-date.ts';
 import { useApp } from '@/state/app-context.tsx';
-import { Card, Chip, ErrorState, Loading, Screen, T, useAsync } from '@/ui/kit.tsx';
+import { Card, Chip, ErrorState, Loading, Screen, T, TextLink, useAsync } from '@/ui/kit.tsx';
 import { openPaywall } from '@/ui/premium-gate.ts';
 import { READING_WIDTH, space } from '@/ui/theme.ts';
 
@@ -25,12 +26,12 @@ export default function Notes() {
     <Screen width={READING_WIDTH}>
       <T v="small">Suas anotações são privadas: nem administradores têm acesso, e elas não são enviadas a serviços de IA.</T>
       {premium ? (
-        <View style={{ flexDirection: 'row', gap: space.sm }} role="radiogroup">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }} role="radiogroup">
           <Chip label="Todas" selected={!onlyFav} onPress={() => setOnlyFav(false)} />
           <Chip label="★ Favoritas" selected={onlyFav} onPress={() => setOnlyFav(true)} />
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           <Chip label="Todas" selected />
           <Chip label="Favoritas · Premium" onPress={() => openPaywall('favorites')} />
         </View>
@@ -45,10 +46,10 @@ export default function Notes() {
       ) : null}
       {list.map((n) => (
         <Card key={n.reflectionId} tone="reflection">
-          <T v="heading" role="link" onPress={() => router.push({ pathname: '/reflection/[id]', params: { id: n.reflectionId } })}>
+          <TextLink v="heading" color={colors.text} onPress={() => router.push({ pathname: '/reflection/[id]', params: { id: n.reflectionId } })}>
             {n.favorite ? '★ ' : ''}{n.reflection?.title ?? n.reflectionId}
-          </T>
-          <T v="small">{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(n.updatedAt))}</T>
+          </TextLink>
+          <T v="small">{formatSavedAt(n.updatedAt)}</T>
           <T v="reading">{n.text}</T>
         </Card>
       ))}

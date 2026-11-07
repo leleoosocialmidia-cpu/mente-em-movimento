@@ -15,6 +15,10 @@ const REASONS = {
     title: 'Você já fez seus 3 exercícios de hoje',
     text: 'Que bom ver você com vontade de continuar! No plano gratuito são 3 exercícios por dia. Com o Premium, você pratica quanto quiser, em todos os níveis, no mesmo dia.',
   },
+  past: {
+    title: 'Você usou seus 3 exercícios de dias anteriores de hoje',
+    text: 'No plano gratuito, são até 3 exercícios de dias anteriores por dia. O saldo renova amanhã e não acumula. Com o Premium, não há limite.',
+  },
   favorites: {
     title: 'Favoritos são exclusivos do Premium',
     text: 'Guarde as reflexões que mais tocaram você e marque suas melhores anotações para reencontrá-las quando quiser.',
@@ -29,10 +33,10 @@ const BENEFITS: [IconName, string, string][] = [
 ];
 
 export default function Premium() {
-  const { reason } = useLocalSearchParams<{ reason?: 'limit' | 'favorites' }>();
+  const { reason } = useLocalSearchParams<{ reason?: 'limit' | 'past' | 'favorites' }>();
   const { colors, profile } = useApp();
   const [soon, setSoon] = useState(false);
-  const r = REASONS[reason === 'favorites' ? 'favorites' : 'limit'];
+  const r = REASONS[reason === 'favorites' || reason === 'past' ? reason : 'limit'];
   const back = () => (router.canGoBack() ? router.back() : goHome());
 
   if (profile?.plan === 'premium') {

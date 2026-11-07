@@ -1,12 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { addDays } from '@/domain/dates.ts';
 import { daySummary } from '@/services/stats.ts';
 import { useApp } from '@/state/app-context.tsx';
 import { Icon } from '@/ui/icon.tsx';
-import { Button, Card, ErrorState, Loading, Notice, Screen, Section, T, useAsync } from '@/ui/kit.tsx';
+import { Button, Card, ErrorState, Loading, Notice, Screen, Section, T, Tap, useAsync } from '@/ui/kit.tsx';
 import { MUSIC, useBackgroundMusic, useSoundPrefs } from '@/services/sound.ts';
 import { Appear, FadeSwap } from '@/ui/motion.tsx';
 import { openPaywall } from '@/ui/premium-gate.ts';
@@ -46,18 +46,18 @@ export default function Home() {
 
   const dayNav = (
     <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }}>
-      <Pressable role="button" accessibilityLabel="Dia anterior" disabled={date <= addDays(t.date, -365)} onPress={() => setPicked(addDays(date, -1))}
-        style={{ padding: 10 }}>
+      <Tap role="button" accessibilityLabel="Dia anterior" disabled={date <= addDays(t.date, -365)} onPress={() => setPicked(addDays(date, -1))}
+        style={{ alignItems: 'center' }}>
         <Icon name="chevron_left" color={colors.text} />
-      </Pressable>
-      <Pressable role="button" accessibilityLabel="Voltar para hoje" disabled={isToday} onPress={() => setPicked(null)}
-        style={{ paddingHorizontal: space.md, paddingVertical: 10, borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border }}>
+      </Tap>
+      <Tap role="button" accessibilityLabel="Voltar para hoje" disabled={isToday} onPress={() => setPicked(null)}
+        style={{ paddingHorizontal: space.md, borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border }}>
         <T v="small" color={isToday ? colors.muted : colors.math} style={{ fontWeight: '700' }}>Hoje</T>
-      </Pressable>
-      <Pressable role="button" accessibilityLabel="Próximo dia" disabled={isToday} onPress={() => setPicked(addDays(date, 1))}
-        style={{ padding: 10, opacity: isToday ? 0.35 : 1 }}>
+      </Tap>
+      <Tap role="button" accessibilityLabel="Próximo dia" disabled={isToday} onPress={() => setPicked(addDays(date, 1))}
+        style={{ alignItems: 'center', opacity: isToday ? 0.35 : 1 }}>
         <Icon name="chevron_right" color={colors.text} />
-      </Pressable>
+      </Tap>
     </View>
   );
 
@@ -65,7 +65,7 @@ export default function Home() {
     const sel = l.id === level;
     const s = summary.get(l.id);
     return (
-      <Pressable key={l.id} role="radio" accessibilityState={{ checked: sel }}
+      <Tap key={l.id} role="radio" accessibilityState={{ checked: sel }}
         accessibilityLabel={`Nível ${l.id}, ${l.name}${s ? `, ${s.correct} de 3 acertos neste dia` : ''}`}
         onPress={() => updateProfile({ mathLevel: l.id })}
         style={({ hovered }: { hovered?: boolean }) => ({
@@ -78,7 +78,7 @@ export default function Home() {
         </View>
         {wide ? <T v="small" color={colors.text} style={{ flex: 1, fontWeight: sel ? '700' : '500' }} numberOfLines={2}>{l.name}</T> : null}
         {s ? <T v="small" color={colors.text} style={{ fontWeight: '700' }}>{s.correct}/3</T> : null}
-      </Pressable>
+      </Tap>
     );
   };
 
@@ -86,7 +86,7 @@ export default function Home() {
     const c = set.find((x) => x.position === n);
     const st = !c || c.status !== 'completed' ? 'pending' : c.correct ? 'right' : 'wrong';
     return (
-      <View key={n} style={{ flex: 1, minWidth: 96, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm + 4,
+      <View key={n} style={{ flex: 1, minWidth: 130, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm + 4,
         borderRadius: radius.md, backgroundColor: colors.surfaceAlt }}>
         <Icon name={st === 'right' ? 'check_circle' : st === 'wrong' ? 'cancel' : 'radio_button_unchecked'} size={22}
           color={st === 'right' ? colors.success : st === 'wrong' ? colors.danger : colors.muted} />
@@ -128,10 +128,9 @@ export default function Home() {
             </View>
           </Appear>
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} role="radiogroup" accessibilityLabel="Nível de dificuldade"
-            style={{ alignSelf: 'stretch', flexGrow: 0 }} contentContainerStyle={{ gap: space.xs, alignItems: 'center' }}>
+          <View role="radiogroup" accessibilityLabel="Nível de dificuldade" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, alignSelf: 'stretch' }}>
             {levels.map(levelItem)}
-          </ScrollView>
+          </View>
         )}
 
         <View style={{ flex: 1, gap: space.xl, alignSelf: 'stretch' }}>

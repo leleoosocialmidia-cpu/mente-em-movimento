@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import type { SourceRef } from '@/domain/types.ts';
+import { formatSavedAt } from '@/lib/format-date.ts';
+import { shouldSaveNote } from '@/lib/note-save.ts';
 import { useApp } from '@/state/app-context.tsx';
-import { Button, Card, ErrorState, Field, Loading, Notice, Screen, T, friendlyError, useAsync } from '@/ui/kit.tsx';
+import { Button, Card, ErrorState, Field, Loading, Notice, Screen, T, TextLink, friendlyError, useAsync } from '@/ui/kit.tsx';
 import { playEffect, useBackgroundMusic } from '@/services/sound.ts';
 import { Appear, Pop } from '@/ui/motion.tsx';
 import { goHome } from '@/ui/nav.ts';
@@ -20,9 +22,9 @@ function Source({ s }: { s: SourceRef }) {
       <T v="small" color={colors.text}>• {text}</T>
       {s.note ? <T v="small">{s.note}</T> : null}
       {s.url ? (
-        <T v="small" color={colors.reflection} role="link" onPress={() => Linking.openURL(s.url!)} style={{ textDecorationLine: 'underline' }}>
+        <TextLink color={colors.reflection} onPress={() => Linking.openURL(s.url!)}>
           {s.url} (consultado em {s.accessedAt})
-        </T>
+        </TextLink>
       ) : null}
     </View>
   );
@@ -56,7 +58,8 @@ export default function ReflectionScreen() {
   const [note, setNote] = useState<string | null>(null);
   const [favorite, setFavorite] = useState<boolean | null>(null);
   const [noteFavState, setNoteFavState] = useState<boolean | null>(null);
-  const [savedNow, setSavedNow] = useState<boolean | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null | undefined>(undefined);
+  const [savedText, setSavedText] = useState<string | null>(null);
   const [status, setStatus] = useState<string>();
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string }>();
   const [busy, setBusy] = useState(false);
@@ -73,7 +76,8 @@ export default function ReflectionScreen() {
   const fav = favorite ?? data.data!.favorite;
   const savedNote = data.data!.savedNote;
   const noteFav = noteFavState ?? savedNote?.favorite ?? false;
-  const noteSaved = savedNow ?? !!savedNote;
+  const noteSavedAt = savedAt === undefined ? savedNote?.updatedAt : savedAt;
+  const noteSaved = !!noteSavedAt;
   const premium = profile?.plan === 'premium';
   const completed = (status ?? data.data!.daily?.status) === 'completed';
 
@@ -144,10 +148,11 @@ export default function ReflectionScreen() {
           multiline
           maxLength={20000}
         />
+        {noteSavedAt ? <T v="small">Salva em {formatSavedAt(noteSavedAt)}</T> : null}
         {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           <Button tone="reflection" kind="secondary" icon="edit_note" title="Salvar anotação" busy={busy}
-            onPress={() => run(async () => { await repo!.saveNote(r.id, noteValue); setSavedNow(!!noteValue.trim()); },
+            onPress={() => run(async () => { await repo!.saveNote(r.id, noteValue); setSavedText(noteValue); setSavedAt(noteValue.trim() ? new Date().toISOString() : null); },
               noteValue.trim() ? 'Anotação salva.' : 'Anotação removida.')} />
           {/* Favoritar é Premium: no plano gratuito os botões levam à tela de assinatura (o banco também recusa). */}
           <Button tone="reflection" kind="ghost" icon={!premium ? 'lock' : fav ? 'star' : 'kid_star'} title={fav ? 'Reflexão favorita' : 'Favoritar reflexão'}
@@ -171,7 +176,11 @@ export default function ReflectionScreen() {
             <Button tone="reflection" icon="check" title="Concluir reflexão" busy={busy}
               accessibilityHint="Não é preciso escrever nada para concluir"
               onPress={() => run(async () => {
-                if (noteValue.trim() && noteValue !== data.data!.note) await repo!.saveNote(r.id, noteValue);
+                if (shouldSaveNote(noteValue, savedText ?? data.data!.note)) {
+                  await repo!.saveNote(r.id, noteValue);
+                  setSavedText(noteValue);
+                  setSavedAt(noteValue.trim() ? new Date().toISOString() : null);
+                }
                 await repo!.markReflection(data.data!.daily!.id, 'completed');
                 setStatus('completed');
                 playEffect('complete');

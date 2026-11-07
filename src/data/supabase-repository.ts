@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { NotificationPrefs } from '../domain/types.ts';
 import { NetworkError, PremiumRequiredError } from '../services/daily-service.ts';
 import type {
-  AttemptInput, AttemptResult, Content, DailyChallenge, DailyReflection, Note, Profile, Repository, SetReviewItem,
+  AttemptInput, AttemptResult, Content, DailyChallenge, DailyReflection, Note, PastQuota, Profile, Repository, SetReviewItem,
 } from './types.ts';
 
 type Row = Record<string, any>;
@@ -11,7 +11,7 @@ type Row = Record<string, any>;
 function unwrap<T>(res: { data: T; error: { message: string; code?: string; hint?: string } | null }): T {
   if (res.error) {
     if (!res.error.code && /fetch|network|timeout/i.test(res.error.message)) throw new NetworkError(res.error.message);
-    if (res.error.hint === 'premium_required') throw new PremiumRequiredError(/Favoritar/.test(res.error.message) ? 'favorites' : 'limit');
+    if (res.error.hint === 'premium_required') throw new PremiumRequiredError(/Favoritar/.test(res.error.message) ? 'favorites' : /dias anteriores/.test(res.error.message) ? 'past' : 'limit');
     throw new Error(res.error.message);
   }
   return res.data;
@@ -91,6 +91,14 @@ export class SupabaseRepository implements Repository {
 
   async markChallengeStarted(id: string) {
     unwrap(await this.db.rpc('mark_challenge_started', { p_id: id }));
+  }
+
+  async getPastQuota() {
+    return unwrap(await this.db.rpc('get_past_quota')) as PastQuota;
+  }
+
+  async unlockPastExercise(challengeId: string) {
+    return unwrap(await this.db.rpc('unlock_past_exercise', { p_daily_id: challengeId })) as PastQuota;
   }
 
   async submitAttempt(input: AttemptInput) {

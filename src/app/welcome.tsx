@@ -6,7 +6,7 @@ import { APP_NAME } from '@/config.ts';
 import { isSupabaseConfigured } from '@/lib/supabase.ts';
 import { useApp } from '@/state/app-context.tsx';
 import { Icon, type IconName } from '@/ui/icon.tsx';
-import { Button, Card, Notice, Screen, T } from '@/ui/kit.tsx';
+import { Button, Card, Notice, Screen, T, TextLink } from '@/ui/kit.tsx';
 import { Appear } from '@/ui/motion.tsx';
 import { radius, space } from '@/ui/theme.ts';
 
@@ -72,7 +72,7 @@ export default function Welcome() {
             Na demonstração, o progresso fica só neste dispositivo e não passa para uma conta.
           </T>
           <Link href="/privacy" asChild>
-            <T v="small" color={colors.math} role="link" style={{ textDecorationLine: 'underline', textAlign: 'center' }}>Como tratamos seus dados</T>
+            <TextLink style={{ alignSelf: 'center' }}>Como tratamos seus dados</TextLink>
           </Link>
         </Card>
         </Appear>
