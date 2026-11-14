@@ -52,6 +52,10 @@ export default function Settings() {
         <SwitchRow label="Música de fundo" hint="Foco na tela inicial, clássica nos exercícios, natureza na reflexão. Vale para este dispositivo." value={sound.music}
           onChange={(v) => setSoundPrefs({ music: v })} />
         <SwitchRow label="Efeitos sonoros" hint="Acerto, erro e conclusão." value={sound.effects} onChange={(v) => setSoundPrefs({ effects: v })} />
+        {Platform.OS !== 'web' ? (
+          <SwitchRow label="Vibração" hint="Leve, só no acerto, no erro, na troca de nível e na conclusão. Fica desligada com “Reduzir animações”. Vale para este dispositivo."
+            value={sound.haptics} onChange={(v) => setSoundPrefs({ haptics: v })} />
+        ) : null}
       </Card>
 
       <Card>

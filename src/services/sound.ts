@@ -1,4 +1,4 @@
-// Efeitos sonoros e música de fundo. Preferências por dispositivo (não vão para o servidor).
+// Efeitos sonoros, música de fundo e vibração. Preferências por dispositivo (não vão para o servidor).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { useFocusEffect } from 'expo-router';
@@ -9,10 +9,11 @@ export interface SoundPrefs {
   music: boolean; // false = mudo
   volume: number; // 0..1, volume da música
   homeTrack: TrackId; // faixa escolhida para a tela inicial
+  haptics: boolean; // vibração nos momentos-chave (ver services/haptics.ts)
 }
 
 const KEY = 'mente-em-movimento.sound';
-let prefs: SoundPrefs = { effects: true, music: true, volume: 0.6, homeTrack: 'focus-piano' };
+let prefs: SoundPrefs = { effects: true, music: true, volume: 0.6, homeTrack: 'focus-piano', haptics: true };
 const listeners = new Set<() => void>();
 AsyncStorage.getItem(KEY)
   .then((raw) => raw && setSoundPrefs(JSON.parse(raw))) // mescla com os padrões: versões antigas não tinham volume/faixa
@@ -25,6 +26,8 @@ export function setSoundPrefs(patch: Partial<SoundPrefs>) {
   listeners.forEach((l) => l());
   AsyncStorage.setItem(KEY, JSON.stringify(prefs)).catch(() => undefined);
 }
+
+export const getSoundPrefs = (): SoundPrefs => prefs;
 
 export function useSoundPrefs(): SoundPrefs {
   return useSyncExternalStore(

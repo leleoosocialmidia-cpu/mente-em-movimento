@@ -18,7 +18,20 @@ describe('correção de respostas', () => {
     ['1.000', 1000], ['1.000,5', 1000.5], ['0.250', 0.25], [' 42 ', 42],
   ])('interpreta %s', (raw, n) => expect(parseNumeric(raw)).toBeCloseTo(n));
 
-  it.each(['', 'abc', '1/0', '2x', '1,2,3'])('rejeita %s', (raw) => expect(parseNumeric(raw)).toBeNull());
+  it.each([
+    ['R$ 896', 896], ['r$896', 896], ['896 reais', 896], ['1 real', 1], ['R$ 1.250,50', 1250.5], ['25 %', 25],
+    ['.5', 0.5], [',5', 0.5], ['-.5', -0.5], ['R$ 2,5 reais', 2.5],
+  ])('interpreta %s (prefixo/sufixo e decimal sem zero)', (raw, n) => expect(parseNumeric(raw)).toBeCloseTo(n));
+
+  it.each(['', 'abc', '1/0', '2x', '1,2,3', 'R$', 'reais', 'R$ abc', '.', '5.'])('rejeita %s', (raw) => expect(parseNumeric(raw)).toBeNull());
+
+  it('"2.000" com resposta 2 continua errado (ambíguo, lido como milhar)', () => {
+    expect(checkAnswer({ kind: 'numeric', value: 2 }, '2.000')).toBe(false);
+  });
+
+  it('decimal com ponto também vale com R$', () => {
+    expect(checkAnswer({ kind: 'numeric', value: 2.125 }, 'R$ 2.125')).toBe(true);
+  });
 
   it('compara com tolerância e por alternativa', () => {
     expect(checkAnswer({ kind: 'numeric', value: 5 / 6, tolerance: 0.001 }, '5/6')).toBe(true);
@@ -27,6 +40,14 @@ describe('correção de respostas', () => {
     expect(checkAnswer({ kind: 'numeric', value: 7 }, '7,0000001')).toBe(true);
     expect(checkAnswer({ kind: 'choice', correctOptionId: 'b' }, 'b')).toBe(true);
     expect(checkAnswer({ kind: 'choice', correctOptionId: 'b' }, 'a')).toBe(false);
+  });
+
+  it('ponto com 3 casas vale como decimal quando a resposta esperada tem decimais', () => {
+    expect(checkAnswer({ kind: 'numeric', value: 2.125 }, '2.125')).toBe(true);
+    expect(checkAnswer({ kind: 'numeric', value: -2.125 }, '-2.125')).toBe(true);
+    expect(checkAnswer({ kind: 'numeric', value: 2125 }, '2.125')).toBe(true); // milhar continua valendo
+    expect(checkAnswer({ kind: 'numeric', value: 2.125 }, '2.12')).toBe(false);
+    expect(checkAnswer({ kind: 'numeric', value: 1234.567 }, '1.234.567')).toBe(false);
   });
 });
 

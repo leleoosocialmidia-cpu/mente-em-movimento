@@ -1,5 +1,38 @@
 # Status
 
+## Versão 0.7 (07/11/2026)
+
+- **Identificador do app:** `com.menteemmovimento.app` no iOS e no Android (era `com.exemplo.*`).
+- **Decimal com ponto:** "2.125" era lido como 2125 (milhar). Agora, se a resposta esperada tem
+  casas decimais, o ponto também vale como decimal; "2.125" continua valendo 2125 quando a resposta é
+  inteira. Corrigido no app (`checkAnswer`) e no banco (`check_answer`, migração
+  `20261107000010_decimal_point_answer.sql`).
+- **Leitura mais tolerante:** "R$ 896", "896 reais", "1 real", "25 %" e ",5"/".5" agora valem (app e
+  banco, na mesma migração). "2.000" com resposta 2 continua errado, porque é ambíguo.
+- **Texto que não é número não conta como erro:** a resposta não é enviada; o campo mostra "Digite só o
+  número, ex.: 12,5" e a pessoa tenta de novo. A dica do campo diz que basta o número.
+- **Enunciados:** frações e dados pedem "fração no formato a/b" (o exemplo antigo às vezes era a
+  própria resposta); funções e equações sem "1x", "+ 0" ou "+ −"; valores acima de 999 nos tipos
+  novos com separador de milhar (R$ 7.000).
+- **Acessibilidade e celular:** todo botão tem nome para o leitor de tela, inclusive enquanto carrega;
+  no celular os 7 níveis cabem numa linha, com o placar embaixo do círculo.
+- **Enunciados variados:** soma e subtração, contagem, porcentagem, regra de três e divisão
+  proporcional ganharam 4 modelos cada, com contexto do dia a dia (feira, Pix, conta de luz, receita,
+  senhas, passagens). A resposta de cada semente não mudou.
+- **10 tipos novos de problema de 2 a 3 etapas** (34 tipos ao todo), cada um com verificação
+  independente em 200 variações e resposta com no máximo 2 casas: troco (nível 1), desconto seguido
+  de aumento e porcentagem de porcentagem (2), escala de mapa e velocidade/tempo (3), mistura e
+  concentração (4), caixas de piso (5), juros simples × compostos e poupança em PA (6), média
+  ponderada (7). Banco inicial: 671 questões (30 manuais e 641 geradas).
+- **Fila de 72 reflexões em revisão** (48 literais conferidas no original com URL, 24 paráfrases),
+  em `src/content/fila`. Entram no seed como `review`; o app, a demonstração e o pacote web não as
+  carregam (o `check:bundle` agora falha se algum texto da fila aparecer). Lista para o revisor:
+  [FILA-REFLEXOES.md](FILA-REFLEXOES.md). Seed: 19 aprovadas + 72 em revisão, 83 autores, 171 obras.
+- Testes executados: Vitest 185/185, typecheck e lint limpos, `check:bundle` sem achados. **pgTAP
+  não executado** (sem Docker nesta máquina): os 10 testes novos de leitura e correção (plano 121)
+  ainda precisam rodar. Tela de exercício e seletor de níveis **não conferidos no navegador** nesta
+  versão.
+
 ## Versão 0.6 (25/10/2026)
 
 - "Chuva e sinos" refeita sem o chiado contínuo: agora são gotas, sinos e um pad bem baixo.
@@ -118,10 +151,13 @@ rolagem horizontal), temas claro e escuro.
   (use push remoto para isso).
 - Questões geradas por IA não têm verificação independente automática (ficam em revisão).
 - Edição de reflexões no admin carrega apenas as publicadas; rascunhos não aprovados são refeitos.
-- Conteúdo inicial: 48 questões e 19 reflexões — suficiente para validar o fluxo, não para meses
-  de uso. Citações precisam de revisão editorial humana (ver [CONTEUDO.md](CONTEUDO.md)).
-- Ícones e identidade visual ainda são os do template Expo.
-- `app.json` usa identificadores `com.exemplo.*` (trocar antes de publicar).
+- Conteúdo inicial: 671 questões (34 geradores verificados) e 91 reflexões: 19 aprovadas e 72 em
+  revisão. Até a fila ser aprovada, as reflexões se repetem depois de 19 dias; as citações precisam de
+  revisão editorial humana (ver [CONTEUDO.md](CONTEUDO.md)).
+- Ícone e splash próprios em `assets/images` (arte em `assets/images/brand`); não conferidos em
+  aparelho real.
+- `app.json` usa `com.menteemmovimento.app`: confirmar que o domínio é do projeto antes da primeira
+  publicação nas lojas, porque depois não dá para trocar.
 - `npm audit` aponta vulnerabilidades em dependências de desenvolvimento transitivas do ecossistema
   Expo/ESLint; avaliar a cada atualização de SDK.
 

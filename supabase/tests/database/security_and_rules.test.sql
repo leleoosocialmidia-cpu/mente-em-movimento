@@ -2,7 +2,7 @@
 -- Usuários fictícios criados dentro da transação e descartados no rollback.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(111);
+select plan(121);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'ana.ficticia@exemplo.test', '{"display_name":"Ana (fictícia)","timezone":"America/Sao_Paulo"}'),
@@ -25,6 +25,16 @@ select is(public.parse_numeric('0.250'), 0.25, 'parse 0.250');
 select is(public.parse_numeric('1/0'), null, 'divisão por zero é inválida');
 select ok(public.check_answer('{"kind":"numeric","value":0.8333333333333334,"tolerance":0.001}', '5/6'), 'tolerância');
 select ok(not public.check_answer('{"kind":"choice","correctOptionId":"b"}', 'a'), 'alternativa errada');
+select ok(public.check_answer('{"kind":"numeric","value":2.125}', '2.125'), 'ponto decimal aceito quando a resposta tem decimais');
+select ok(public.check_answer('{"kind":"numeric","value":2125}', '2.125'), 'ponto de milhar continua aceito');
+select ok(not public.check_answer('{"kind":"numeric","value":1234.567}', '1.234.567'), 'vários pontos não viram decimal');
+select is(public.parse_numeric('R$ 896'), 896::numeric, 'aceita R$ no começo');
+select is(public.parse_numeric('896 reais'), 896::numeric, 'aceita reais no fim');
+select is(public.parse_numeric('R$ 1.250,50'), 1250.5, 'R$ com milhar e centavos');
+select is(public.parse_numeric('.5'), 0.5, 'decimal sem zero com ponto');
+select is(public.parse_numeric(',5'), 0.5, 'decimal sem zero com vírgula');
+select is(public.parse_numeric('R$ abc'), null, 'texto continua inválido');
+select ok(not public.check_answer('{"kind":"numeric","value":2}', '2.000'), '2.000 segue lido como milhar');
 
 -- ---------------------------------------------------------------- como Ana
 set local role authenticated;

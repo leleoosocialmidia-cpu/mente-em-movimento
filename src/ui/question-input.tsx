@@ -7,8 +7,8 @@ import { radius, space } from './theme.ts';
 
 /** Alternativas (radio) ou campo numérico, conforme o tipo da questão. */
 export function QuestionInput({
-  question, value, onChange, onSubmit, disabled,
-}: { question: PublicQuestion; value: string; onChange(v: string): void; onSubmit?(): void; disabled?: boolean }) {
+  question, value, onChange, onSubmit, disabled, error,
+}: { question: PublicQuestion; value: string; onChange(v: string): void; onSubmit?(): void; disabled?: boolean; error?: string }) {
   const { colors } = useApp();
   if (question.options?.length) {
     return (
@@ -19,6 +19,7 @@ export function QuestionInput({
             <Tap
               key={o.id}
               role="radio"
+              pressScale={0.98}
               accessibilityState={{ checked: selected, disabled }}
               disabled={disabled}
               onPress={() => onChange(o.id)}
@@ -37,7 +38,8 @@ export function QuestionInput({
   return (
     <Field
       label="Sua resposta"
-      hint="Use números, vírgula decimal (1,5) ou fração (3/4)."
+      hint="Basta o número, sem R$ nem unidade: 12, 1,5 ou 3/4."
+      error={error}
       value={value}
       onChangeText={onChange}
       editable={!disabled}

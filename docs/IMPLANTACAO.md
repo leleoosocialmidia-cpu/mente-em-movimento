@@ -56,8 +56,9 @@ npx eas-cli@latest build -p ios --profile production       # requer conta Apple 
 npx eas-cli@latest submit -p android|ios
 ```
 
-Ajuste `ios.bundleIdentifier` e `android.package` em `app.json` (hoje `com.exemplo...`), ícones e
-splash. Variáveis `EXPO_PUBLIC_*` em `eas.json` ou em *EAS Environment Variables*.
+`ios.bundleIdentifier` e `android.package` em `app.json` já são `com.menteemmovimento.app` (confira
+se o domínio é seu antes de publicar; depois do primeiro envio às lojas não dá para trocar). Ícones e
+splash ficam em `assets/images`. Variáveis `EXPO_PUBLIC_*` em `eas.json` ou em *EAS Environment Variables*.
 Push remoto: configure FCM (Android) e APNs (iOS) no EAS, use `EXPO_PUBLIC_PUSH_MODE=remote` e
 `EXPO_ACCESS_TOKEN` na função de envio.
 

@@ -18,20 +18,39 @@ e data de consulta.
   cap. XI; Durkheim, *Regras* cap. II; Marx, Tese XI; Beauvoir, *O Segundo Sexo* vol. II).
 - As traduções são **livres, feitas pelo app**, e isso aparece na tela. Edições publicadas podem ter
   redação diferente.
-- Autores com obra protegida (Arendt, Frankl, Kahneman, Bauman, Weber como conceito) aparecem como
-  **paráfrase**; Beauvoir aparece com trecho breve para estudo.
-- Nenhuma URL foi registrada, porque nenhuma fonte on-line foi consultada na preparação do lote.
+- Autores com obra protegida (Arendt, Frankl, Kahneman, Bauman) aparecem como **paráfrase**;
+  Beauvoir aparece com trecho breve para estudo. Weber morreu em 1920 e sua obra está em domínio
+  público: aparece como paráfrase só porque a reflexão trata de um conceito (racionalização), não de
+  uma frase.
+- Neste lote inicial nenhuma URL foi registrada, porque nenhuma fonte on-line foi consultada na
+  preparação.
 - **Recomendação:** revisão editorial humana antes de produção, conferindo cada citação em uma
   edição de referência e acrescentando editora/página quando houver.
+
+## Fila de 72 (07/11/2026)
+
+72 reflexões novas em `src/content/fila` (lotes A, B e C, 24 cada): 48 citações literais e 24
+paráfrases. Entram no seed com status `review` e **não aparecem para ninguém** (nem na
+demonstração) até um revisor aprovar no painel admin.
+
+1. **Redação:** texto, contexto, "saber mais" e críticas escritos pelo app; traduções livres, com
+   nota de tradução.
+2. **Conferência no original:** cada citação literal foi conferida pelo pesquisador no texto no
+   idioma original on-line. A fonte guarda obra, localização, URL `https` e data de consulta; o
+   trecho original fica no campo `verify` dos lotes, que não vai para o banco.
+3. **Revisão humana (pendente):** o revisor usa [FILA-REFLEXOES.md](FILA-REFLEXOES.md) (citação do
+   app × trecho original × localização × URL) e aprova item a item. Os testes
+   (`src/content/fila/__tests__`) garantem regras de publicação, ids únicos e URL com data em toda
+   literal, mas não julgam a tradução.
 
 Diversidade: tradições grega, romana, chinesa, africana (Ubuntu), alemã, francesa, norte-americana;
 filosofia, ética, psicologia e sociologia; críticas e leituras alternativas em todas.
 
-## Banco de questões (48)
+## Banco de questões (671)
 
 - 30 manuais em 26 tópicos dos 7 níveis, cada uma com dicas progressivas, passo a passo e, quando
   pertinente, outro método.
-- 18 variações geradas por 6 geradores paramétricos. Cada variação só nasce `approved` se uma
+- 641 variações geradas por 34 geradores paramétricos (10 deles com problemas de 2 a 3 etapas). Cada variação só nasce `approved` se uma
   **verificação independente** (contagem, substituição, enumeração) confirmar a resposta e a correção
   automática aceitar o próprio gabarito; senão fica `review`.
 - Testes: cada questão manual tem uma solução independente em

@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { QUESTIONS } from '../src/content/math.ts';
+import { REFLECTIONS_QUEUE } from '../src/content/fila/index.ts';
 import { REFLECTIONS } from '../src/content/reflections.ts';
 import { GENERATORS } from '../src/domain/generators.ts';
 
@@ -21,6 +22,8 @@ const texts = [
   ...manual.flatMap((q) => (q.answer.kind === 'choice' ? (q.options ?? []).filter((o) => o.id === (q.answer as { correctOptionId: string }).correctOptionId).map((o) => o.text) : [])),
   ...REFLECTIONS.flatMap((r) => [r.title, r.body]),
 ].filter((s) => s.length >= 20); // texto curto ("x = 2") daria falso positivo
+// A fila em revisão não pode aparecer nem na produção nem na demonstração.
+const queue = REFLECTIONS_QUEUE.flatMap((r) => [r.title, r.body]);
 // Nomes de gerador só contam como definição (`nome:{topicId`), pois alguns são palavras comuns.
 const names = ['variantById', 'moreVariants', 'generateVariant'];
 const patterns = [
@@ -53,12 +56,14 @@ try {
   const all = files.map((f) => readFileSync(f, 'latin1') + '\n' + readFileSync(f, 'utf8')).join('\n');
   const found = (s: string) => forms(s).some((f) => all.includes(f));
 
+  const queueHits = queue.filter(found);
   const hits = [...texts.filter(found), ...names.filter((n) => all.includes(n)), ...patterns.filter((p) => p.test(all)).map(String)];
   const missing = [...texts.filter((s) => !found(s)), ...names.filter((n) => !all.includes(n)), ...patterns.filter((p) => !p.test(all)).map(String)];
-  console.log(`check:bundle: ${files.length} arquivos, ${texts.length} textos, ${names.length} nomes, ${patterns.length} padrões; encontrados: ${hits.length}`);
+  console.log(`check:bundle: ${files.length} arquivos, ${texts.length} textos, ${names.length} nomes, ${patterns.length} padrões; encontrados: ${hits.length}; fila em revisão: ${queueHits.length} de ${queue.length}`);
 
-  const bad = demo ? missing : hits;
+  const bad = [...(demo ? missing : hits), ...queueHits];
   for (const s of bad.slice(0, 20)) console.error(`  ${s.slice(0, 80)}`);
+  if (queueHits.length) console.error(`FILA VAZOU: ${queueHits.length} textos de reflexões em revisão no pacote.`);
   if (bad.length) {
     console.error(demo ? `Controle falhou: ${bad.length} marcas não encontradas no pacote de demonstração.` : `VAZAMENTO: ${bad.length} marcas no pacote de produção.`);
     process.exitCode = 1;

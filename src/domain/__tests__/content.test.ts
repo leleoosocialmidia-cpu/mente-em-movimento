@@ -91,6 +91,42 @@ describe('banco de questões', () => {
     }
   });
 
+  // Modelos de enunciado: trocando os números por #, sobram ao menos 3 textos diferentes.
+  it.each(['soma-subtracao', 'contagem-intervalo', 'porcentagem', 'regra-de-tres', 'divisao-proporcional'])(
+    '%s tem 3 ou mais modelos de enunciado',
+    (g) => {
+      const shapes = new Set(Array.from({ length: 200 }, (_, i) => generateVariant(g, i + 1).statement.replace(/\d+([.,]\d+)*/g, '#')));
+      expect(shapes.size).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  // Problemas de 2 a 3 etapas: nível certo e resposta "limpa" (no máximo 2 casas decimais).
+  const MULTI_STEP: Record<string, number> = {
+    'troco-compras': 1, 'desconto-acrescimo': 2, 'porcentagem-de-porcentagem': 2, 'escala-mapa': 3,
+    'velocidade-tempo': 3, 'mistura-concentracao': 4, 'caixas-piso': 5, 'juros-simples-compostos': 6,
+    'pa-poupanca': 6, 'media-ponderada': 7,
+  };
+  it.each(Object.entries(MULTI_STEP))('%s: nível %i e respostas limpas', (g, level) => {
+    expect(TOPICS.find((tp) => tp.id === GENERATORS[g]?.topicId)?.levelId).toBe(level);
+    for (let seed = 1; seed <= 200; seed++) {
+      const a = generateVariant(g, seed).answer;
+      const v = a.kind === 'numeric' ? a.value : NaN;
+      expect(Math.abs(v * 100 - Math.round(v * 100)), `${g}#${seed}`).toBeLessThan(1e-6);
+    }
+  });
+
+  it('enunciados sem exemplo que seja a resposta, sem "1x", "+ 0" e com milhar formatado nos tipos novos', () => {
+    for (const g of Object.keys(GENERATORS)) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const q = generateVariant(g, seed);
+        const ex = /ex\.: (\d+)\/(\d+)/.exec(q.statement);
+        if (ex && q.answer.kind === 'numeric') expect(Math.abs(Number(ex[1]) / Number(ex[2]) - q.answer.value), `${g}#${seed}`).toBeGreaterThan(1e-9);
+        expect(q.statement, `${g}#${seed}`).not.toMatch(/(^|[^\d,.])1x|[+−] 0(?![\d,])|[+−] −/);
+        if (g in MULTI_STEP) expect([q.statement, ...q.explanation, q.alternativeMethod ?? ''].join(' '), `${g}#${seed}`).not.toMatch(/(^|[^\d,])\d{4}/);
+      }
+    }
+  });
+
   it('variação não verificável fica em revisão', () => {
     const original = GENERATORS.porcentagem.verify;
     GENERATORS.porcentagem.verify = () => false;
