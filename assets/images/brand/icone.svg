@@ -1,0 +1,17 @@
+<!-- Mente em Movimento: o laço do infinito (matemática, pensamento contínuo) com um ponto que o percorre (movimento, a reflexão do dia). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Recorte em volta do ponto: separa ponto e laço sem depender de cor (funciona em monocromático). -->
+    <mask id="folga" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <circle cx="716" cy="368" r="92" fill="#000"/>
+    </mask>
+  </defs>
+  <rect id="fundo" width="1024" height="1024" fill="#2D5B4E"/>
+  <g id="simbolo">
+    <path id="laco" mask="url(#folga)" fill="none" stroke="#F6F4EF" stroke-width="92" stroke-linecap="round"
+      d="M512 512 C580 420 640 368 716 368 C792 368 836 432 836 512 C836 592 792 656 716 656 C640 656 580 604 512 512
+         C444 420 384 368 308 368 C232 368 188 432 188 512 C188 592 232 656 308 656 C384 656 444 604 512 512 Z"/>
+    <circle id="ponto" cx="716" cy="368" r="62" fill="#E0A381"/>
+  </g>
+</svg>

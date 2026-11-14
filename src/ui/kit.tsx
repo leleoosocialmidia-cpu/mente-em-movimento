@@ -4,14 +4,16 @@ import {
   ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View,
   type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useApp } from '../state/app-context.tsx';
 import { Icon, type IconName } from './icon.tsx';
+import { usePressScale } from './motion.tsx';
 import { fonts, MAX_WIDTH, radius, space } from './theme.ts';
 
-// Transição CSS (só web) para hover/toque suaves; no celular o toque já tem resposta nativa.
-const smoothWeb = { transitionProperty: 'transform, background-color, opacity, border-color', transitionDuration: '160ms', transitionTimingFunction: 'ease-out' } as unknown;
+// Transição CSS (só web) para hover suave. A escala de pressão é do Reanimated (usePressScale), em todas as plataformas.
+const smoothWeb = { transitionProperty: 'background-color, opacity, border-color', transitionDuration: '160ms', transitionTimingFunction: 'ease-out' } as unknown;
 
 // `focused` só é informado na web; no nativo o anel nunca entra.
 const focusRing = (color: string) => ({ outlineColor: color, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2, zIndex: 1 }) as ViewStyle;
@@ -47,18 +49,26 @@ export function T({
   );
 }
 
-export function Screen({ children, width = MAX_WIDTH, scroll = true }: { children: ReactNode; width?: number; scroll?: boolean }) {
+/** `onScroll` aceita um handler do Reanimated (useAnimatedScrollHandler); `overlay` fica fixo sobre a rolagem. */
+export function Screen({ children, width = MAX_WIDTH, scroll = true, onScroll, overlay }: {
+  children: ReactNode; width?: number; scroll?: boolean; onScroll?: React.ComponentProps<typeof Animated.ScrollView>['onScroll']; overlay?: ReactNode;
+}) {
   const { colors } = useApp();
   const inner = <View style={[styles.inner, { maxWidth: width }]}>{children}</View>;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'left', 'right']}>
-      {scroll ? (
+      {scroll && onScroll ? (
+        <Animated.ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={16}>
+          {inner}
+        </Animated.ScrollView>
+      ) : scroll ? (
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           {inner}
         </ScrollView>
       ) : (
         inner
       )}
+      {overlay}
     </SafeAreaView>
   );
 }
@@ -92,16 +102,36 @@ export function Section({ label, title, right, children }: { label?: string; tit
 
 type TapState = { pressed: boolean; hovered?: boolean; focused?: boolean };
 
-/** Pressable da casa: alvo mínimo de 44 pt e anel de foco na web. */
-export function Tap({ style, ringColor, ...rest }: {
+type TapProps = {
   style?: StyleProp<ViewStyle> | ((s: TapState) => StyleProp<ViewStyle>); ringColor?: string;
-} & Omit<PressableProps, 'style'>) {
+} & Omit<PressableProps, 'style'>;
+
+/**
+ * Pressable da casa: alvo mínimo de 44 pt e anel de foco na web.
+ * Com `pressScale`, encolhe de leve ao tocar; `outerStyle` recebe o posicionamento (largura, flex), já que a escala fica num invólucro.
+ */
+export function Tap({ pressScale, outerStyle, ...props }: TapProps & { pressScale?: number; outerStyle?: StyleProp<ViewStyle> }) {
+  return pressScale ? <ScaledTap to={pressScale} outerStyle={outerStyle} {...props} /> : <PlainTap {...props} />;
+}
+
+function PlainTap({ style, ringColor, ...rest }: TapProps) {
   const { colors } = useApp();
   return (
     <Pressable
       {...rest}
       style={(s: TapState) => [styles.tap, typeof style === 'function' ? style(s) : style, s.focused && focusRing(ringColor ?? colors.math)]}
     />
+  );
+}
+
+function ScaledTap({ to, outerStyle, onPressIn, onPressOut, ...rest }: TapProps & { to: number; outerStyle?: StyleProp<ViewStyle> }) {
+  const press = usePressScale(to);
+  return (
+    <Animated.View style={[outerStyle, press.style]}>
+      <PlainTap {...rest}
+        onPressIn={(e) => { press.onPressIn(); onPressIn?.(e); }}
+        onPressOut={(e) => { press.onPressOut(); onPressOut?.(e); }} />
+    </Animated.View>
   );
 }
 
@@ -130,24 +160,28 @@ export function Button({
   const accent = tone === 'math' ? colors.math : colors.reflection;
   const bg = kind === 'primary' ? accent : kind === 'danger' ? colors.danger : kind === 'secondary' ? colors.surface : 'transparent';
   const fg = kind === 'primary' || kind === 'danger' ? colors.onAccent : accent;
+  const press = usePressScale(0.97);
+  // A escala fica num invólucro, que também recebe o posicionamento (alignSelf, `style`); o botão o preenche.
   return (
+    <Animated.View style={[{ maxWidth: '100%', alignSelf: narrow && kind !== 'ghost' && size === 'md' ? 'stretch' : 'flex-start' }, style, press.style]}>
     <Pressable
       role="button"
+      accessibilityLabel={title} // carregando, o texto some; sem isto o leitor de tela anuncia um botão sem nome
       accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
       accessibilityHint={accessibilityHint}
       disabled={disabled || busy}
       onPress={onPress}
+      onPressIn={disabled || busy ? undefined : press.onPressIn}
+      onPressOut={press.onPressOut}
       style={({ pressed, hovered, focused }: { pressed: boolean; hovered?: boolean; focused?: boolean }) => [
         styles.button,
         size === 'sm' && { paddingHorizontal: space.md },
         kind === 'ghost' && { paddingHorizontal: space.sm },
-        { alignSelf: narrow && kind !== 'ghost' && size === 'md' ? 'stretch' : 'flex-start' },
         { backgroundColor: bg, borderColor: kind === 'secondary' ? colors.border : 'transparent' },
-        { opacity: disabled ? 0.45 : pressed ? 0.85 : 1, transform: [{ scale: pressed && !disabled ? 0.97 : 1 }] },
+        { opacity: disabled ? 0.45 : pressed ? 0.85 : 1 },
         Platform.OS === 'web' && (smoothWeb as ViewStyle),
         hovered && !disabled && (kind === 'primary' ? { opacity: 0.92 } : { backgroundColor: tone === 'math' ? colors.mathSoft : colors.reflectionSoft }),
         focused && focusRing(accent),
-        style,
       ]}
       {...rest}>
       {busy ? (
@@ -160,6 +194,7 @@ export function Button({
         </View>
       )}
     </Pressable>
+    </Animated.View>
   );
 }
 

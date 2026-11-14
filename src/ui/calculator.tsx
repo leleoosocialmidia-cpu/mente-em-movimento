@@ -90,8 +90,10 @@ export function Calculator({ onUse }: { onUse?: (value: string) => void }) {
               role="button"
               accessibilityLabel={k.action === 'angle' ? `modo ${angle === 'deg' ? 'graus' : 'radianos'}, ${k.a11y}` : k.a11y}
               onPress={() => press(k)}
+              pressScale={0.94} // toque rápido em sequência: escala curta, sem mola e sem vibração
+              outerStyle={{ width: '18%' }}
               style={({ pressed }) => ({
-                width: '18%', borderRadius: radius.sm, alignItems: 'center',
+                borderRadius: radius.sm, alignItems: 'center',
                 backgroundColor: strong ? colors.math : /^[\d,]$/.test(k.label) ? colors.surfaceAlt : colors.mathSoft,
                 opacity: pressed ? 0.7 : 1,
               })}>

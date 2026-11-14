@@ -1,18 +1,20 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { useWindowDimensions, View, type LayoutRectangle } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { addDays } from '@/domain/dates.ts';
 import { daySummary } from '@/services/stats.ts';
 import { useApp } from '@/state/app-context.tsx';
 import { Icon } from '@/ui/icon.tsx';
-import { Button, Card, ErrorState, Loading, Notice, Screen, Section, T, Tap, useAsync } from '@/ui/kit.tsx';
+import { HomeSkeleton } from '@/ui/home-skeleton.tsx';
+import { Button, Card, ErrorState, Notice, Screen, Section, T, Tap, useAsync } from '@/ui/kit.tsx';
 import { MUSIC, useBackgroundMusic, useSoundPrefs } from '@/services/sound.ts';
-import { Appear, FadeSwap } from '@/ui/motion.tsx';
+import { Appear, EASE_ENTER, FadeSwap, useMotionAllowed } from '@/ui/motion.tsx';
 import { openPaywall } from '@/ui/premium-gate.ts';
 import { SoundToggle } from '@/ui/sound-toggle.tsx';
 import { ProgressPanel } from '@/ui/progress-panel.tsx';
-import { levelColors, radius, space } from '@/ui/theme.ts';
+import { levelColors, motion, radius, space } from '@/ui/theme.ts';
 
 const fmtDate = (d: string) =>
   new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
@@ -26,8 +28,10 @@ export default function Home() {
   const [picked, setPicked] = useState<string | null>(null);
   const { homeTrack } = useSoundPrefs();
   useBackgroundMusic(homeTrack);
+  // Posição de cada item do seletor de nível, medida uma vez por layout, para o marcador deslizante.
+  const [rects, setRects] = useState<Record<number, LayoutRectangle>>({});
 
-  if (state.loading && !state.data) return <Loading label="Preparando o seu dia…" />;
+  if (state.loading && !state.data) return <HomeSkeleton />;
   if (state.error) return <ErrorState message={state.error} onRetry={state.reload} />;
   const t = state.data!;
   const date = picked ?? t.date;
@@ -61,17 +65,26 @@ export default function Home() {
     </View>
   );
 
+  const marker = rects[level];
   const levelItem = (l: (typeof levels)[number]) => {
     const sel = l.id === level;
     const s = summary.get(l.id);
     return (
       <Tap key={l.id} role="radio" accessibilityState={{ checked: sel }}
         accessibilityLabel={`Nível ${l.id}, ${l.name}${s ? `, ${s.correct} de 3 acertos neste dia` : ''}`}
+        onLayout={(e) => {
+          const r = e.nativeEvent.layout;
+          const old = rects[l.id];
+          if (!old || old.x !== r.x || old.y !== r.y || old.width !== r.width || old.height !== r.height) setRects((x) => ({ ...x, [l.id]: r }));
+        }}
         onPress={() => updateProfile({ mathLevel: l.id })}
         style={({ hovered }: { hovered?: boolean }) => ({
           flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 10, paddingHorizontal: space.sm,
-          borderRadius: radius.md, borderWidth: 1.5, borderColor: sel ? colorOf(l.id) : 'transparent',
-          backgroundColor: sel ? colors.surface : hovered ? colors.surfaceAlt : 'transparent',
+          // no celular os 7 dividem uma linha: placar embaixo do círculo, sem padding lateral
+          ...(wide ? null : { flex: 1, minWidth: 0, flexDirection: 'column' as const, gap: 2, paddingHorizontal: 0 }),
+          // Medido, o marcador deslizante desenha a seleção; antes disso, o próprio item desenha.
+          borderRadius: radius.md, borderWidth: 1.5, borderColor: sel && !marker ? colorOf(l.id) : 'transparent',
+          backgroundColor: sel ? (marker ? 'transparent' : colors.surface) : hovered ? colors.surfaceAlt : 'transparent',
         })}>
         <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colorOf(l.id), alignItems: 'center', justifyContent: 'center' }}>
           <T v="small" color={onColor} style={{ fontWeight: '700' }}>{l.id}</T>
@@ -123,12 +136,14 @@ export default function Home() {
         {wide ? (
           <Appear order={1} style={{ width: 220, gap: 2 }}>
             <View role="radiogroup" accessibilityLabel="Nível de dificuldade" style={{ gap: 2 }}>
+              {marker ? <LevelMarker rect={marker} color={colorOf(level)} background={colors.surface} /> : null}
               <T v="label" style={{ marginBottom: space.sm }}>Dificuldade</T>
               {levels.map(levelItem)}
             </View>
           </Appear>
         ) : (
-          <View role="radiogroup" accessibilityLabel="Nível de dificuldade" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, alignSelf: 'stretch' }}>
+          <View role="radiogroup" accessibilityLabel="Nível de dificuldade" style={{ flexDirection: 'row', gap: space.xs, alignSelf: 'stretch' }}>
+            {marker ? <LevelMarker rect={marker} color={colorOf(level)} background={colors.surface} /> : null}
             {levels.map(levelItem)}
           </View>
         )}
@@ -209,5 +224,22 @@ export default function Home() {
         </View>
       </View>
     </Screen>
+  );
+}
+
+/** Moldura do nível escolhido, atrás dos itens: desliza até o novo nível em 250 ms. Decorativa. */
+function LevelMarker({ rect, color, background }: { rect: LayoutRectangle; color: string; background: string }) {
+  const allowed = useMotionAllowed();
+  const x = useSharedValue(rect.x);
+  const y = useSharedValue(rect.y);
+  useEffect(() => {
+    const to = (v: number) => (allowed ? withTiming(v, { duration: motion.base, easing: EASE_ENTER }) : v);
+    x.value = to(rect.x);
+    y.value = to(rect.y);
+  }, [rect.x, rect.y, allowed, x, y]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value }] }));
+  return (
+    <Animated.View aria-hidden
+      style={[{ position: 'absolute', pointerEvents: 'none', left: 0, top: 0, width: rect.width, height: rect.height, borderRadius: radius.md, borderWidth: 1.5, borderColor: color, backgroundColor: background }, style]} />
   );
 }
