@@ -54,5 +54,7 @@ export const fonts = {
 
 export const space = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;
 export const radius = { sm: 8, md: 12, lg: 16 } as const;
+// Durações de movimento em ms (nenhuma passa de 400). `stagger` escalona listas, até `maxStagger` itens.
+export const motion = { fast: 150, base: 250, slow: 350, stagger: 50, maxStagger: 5 } as const;
 export const MAX_WIDTH = 1040;
 export const READING_WIDTH = 680;

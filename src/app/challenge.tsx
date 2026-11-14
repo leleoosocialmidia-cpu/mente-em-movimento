@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Share, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeInDown, FadeInLeft, FadeInRight, FadeOut } from 'react-native-reanimated';
 
 import type { SetReviewItem } from '@/data/types.ts';
 import { localDateIn } from '@/domain/dates.ts';
@@ -11,7 +12,7 @@ import { useApp } from '@/state/app-context.tsx';
 import { Calculator } from '@/ui/calculator.tsx';
 import { playEffect, useBackgroundMusic } from '@/services/sound.ts';
 import { Icon } from '@/ui/icon.tsx';
-import { Appear, FadeSwap, Feedback, Pop } from '@/ui/motion.tsx';
+import { Appear, FadeSwap, Feedback, FillBar, Stamp, useCountUp, useMotionAllowed } from '@/ui/motion.tsx';
 import { SoundToggle } from '@/ui/sound-toggle.tsx';
 import { QuestionInput } from '@/ui/question-input.tsx';
 import { Button, Card, ErrorState, Loading, Notice, Screen, T, friendlyError, useAsync } from '@/ui/kit.tsx';
@@ -29,6 +30,7 @@ export default function Challenge() {
   const date = params.date ?? localDateIn(profile!.exerciseTimezone ?? profile!.timezone);
   const level = Number(params.level ?? profile!.mathLevel);
   const wide = useWindowDimensions().width >= 1000;
+  const allowed = useMotionAllowed();
 
   const data = useAsync(async () => {
     try {
@@ -41,7 +43,8 @@ export default function Challenge() {
     }
   }, [service, repo, date, level]);
 
-  const [index, setIndex] = useState<number | null>(null);
+  const [index, setIndexRaw] = useState<number | null>(null);
+  const [dir, setDir] = useState(1); // direção da última troca de exercício: 1 = avançou, -1 = voltou
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [hints, setHints] = useState<Record<string, number>>({});
   const [results, setResults] = useState<Record<string, boolean>>({});
@@ -60,6 +63,10 @@ export default function Challenge() {
   const firstPending = Math.max(0, states.findIndex((s) => !s.done));
   const i = index ?? (allDone ? 3 : firstPending); // 3 = tela de resolução
   const item = items[i];
+  const setIndex = (next: number) => {
+    if (next !== i) setDir(next > i ? 1 : -1);
+    setIndexRaw(next);
+  };
   const quota = data.data?.set.quota;
   const balance = quota ? PAST_EXERCISE_LIMIT - quota.unlocked.length : 0;
 
@@ -169,6 +176,10 @@ export default function Challenge() {
         </View>
         {steps}
       </View>
+      {/* Progresso de relance; os botões 1, 2 e 3 acima continuam com ícone de acerto/erro (cor não é o único sinal). */}
+      <View style={{ flexDirection: 'row', gap: space.xs }}>
+        {states.map((s, n) => <FillBar key={n} filled={s.done} color={s.correct ? colors.success : colors.danger} track={colors.surfaceAlt} />)}
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />
         <T v="label" color={colors.text} style={{ flexShrink: 1 }}>Nível {level} · {levelName} · {new Date(`${date}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</T>
@@ -194,14 +205,14 @@ export default function Challenge() {
           <>
             <Card accent={color}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-                <Pop>
-                  <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.mathSoft, alignItems: 'center', justifyContent: 'center' }}>
+                <Stamp>
+                  <View style={{ width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: color, backgroundColor: colors.mathSoft, alignItems: 'center', justifyContent: 'center' }}>
                     <Icon name={correct === 3 ? 'celebration' : 'emoji_events'} size={28} color={colors.math} />
                   </View>
-                </Pop>
+                </Stamp>
                 <View style={{ flex: 1 }}>
                   <T v="label">Conjunto concluído</T>
-                  <Pop delay={120}><T v="display" role="status">{correct} de 3 acertos</T></Pop>
+                  <Score correct={correct} />
                 </View>
               </View>
               <T>{correct === 3 ? 'Excelente! Veja abaixo outras formas de pensar cada um.' : 'Veja abaixo como resolver cada tipo de exercício.'}</T>
@@ -254,8 +265,11 @@ export default function Challenge() {
   const id = item.challenge.id;
   const st = states[i];
   const usedHints = hints[id] ?? 0;
+  // Troca direcional ("eixo compartilhado"): entra 25 px do lado para onde se andou. Sem `exiting`, para não manter dois cartões.
   const exercise = (
-    <Card accent={color} style={{ flex: wide ? 1 : undefined }}>
+    <Animated.View key={`ex-${i}`} style={{ flex: wide ? 1 : undefined }}
+      entering={allowed ? (dir > 0 ? FadeInRight : FadeInLeft).duration(220) : undefined}>
+    <Card accent={color}>
       <T v="label">Exercício {i + 1} de 3 · {DIFF[item.question.difficulty]} · sem limite de tempo</T>
       {item.locked ? null : <FadeSwap key={`q-${id}`}><T v="reading" style={{ fontSize: 22, lineHeight: 34 }}>{item.question.statement}</T></FadeSwap>}
       {item.locked ? (
@@ -296,6 +310,7 @@ export default function Challenge() {
       )}
       {nav}
     </Card>
+    </Animated.View>
   );
   const calc = <Calculator onUse={st.done || item.locked || item.question.options?.length ? undefined : (v) => setAnswers((x) => ({ ...x, [id]: v }))} />;
 
@@ -313,9 +328,26 @@ export default function Challenge() {
           {exercise}
           <Button title={showCalc ? 'Esconder calculadora' : 'Mostrar calculadora'} icon="calculate" kind="secondary" onPress={() => setShowCalc((s) => !s)}
             accessibilityState={{ expanded: showCalc }} />
-          {showCalc ? calc : null}
+          {showCalc ? (
+            <Animated.View entering={allowed ? FadeInDown.duration(220) : undefined} exiting={allowed ? FadeOut.duration(150) : undefined}>{calc}</Animated.View>
+          ) : null}
         </>
       )}
     </Screen>
+  );
+}
+
+/** "N de 3 acertos" contando de 0 até N. O leitor de tela ouve só o valor final. */
+function Score({ correct }: { correct: number }) {
+  const n = useCountUp(correct);
+  const label = `${correct} de 3 acertos`;
+  // A contagem visível fica escondida do leitor de tela; um texto oculto com o valor final é o único anunciado.
+  return (
+    <View>
+      <T v="display" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {n} de 3 acertos
+      </T>
+      <T role="status" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 }}>{label}</T>
+    </View>
   );
 }

@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
+import Animated, { FadeIn, LinearTransition, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import type { SourceRef } from '@/domain/types.ts';
 import { formatSavedAt } from '@/lib/format-date.ts';
@@ -8,7 +9,7 @@ import { shouldSaveNote } from '@/lib/note-save.ts';
 import { useApp } from '@/state/app-context.tsx';
 import { Button, Card, ErrorState, Field, Loading, Notice, Screen, T, TextLink, friendlyError, useAsync } from '@/ui/kit.tsx';
 import { playEffect, useBackgroundMusic } from '@/services/sound.ts';
-import { Appear, Pop } from '@/ui/motion.tsx';
+import { Appear, Pop, useMotionAllowed } from '@/ui/motion.tsx';
 import { goHome } from '@/ui/nav.ts';
 import { handlePremiumError, openPaywall } from '@/ui/premium-gate.ts';
 import { SoundToggle } from '@/ui/sound-toggle.tsx';
@@ -63,6 +64,14 @@ export default function ReflectionScreen() {
   const [status, setStatus] = useState<string>();
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string }>();
   const [busy, setBusy] = useState(false);
+  const allowed = useMotionAllowed();
+  // Progresso de leitura (0 → 1), calculado no UI thread a cada rolagem.
+  const progress = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    const room = e.contentSize.height - e.layoutMeasurement.height;
+    progress.value = room > 0 ? Math.min(1, Math.max(0, e.contentOffset.y / room)) : 1;
+  });
+  const barStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.value }] }));
 
   useEffect(() => {
     if (data.data?.daily && data.data.daily.status === 'assigned') repo!.markReflection(data.data.daily.id, 'opened').catch(() => undefined);
@@ -101,7 +110,12 @@ export default function ReflectionScreen() {
   }
 
   return (
-    <Screen width={READING_WIDTH}>
+    <Screen width={READING_WIDTH} onScroll={onScroll} overlay={
+      // Barra de 2 px fixa no topo. Reflete a rolagem do próprio usuário, então continua mesmo com "Reduzir animações".
+      <View aria-hidden style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, pointerEvents: 'none' }}>
+        <Animated.View style={[{ flex: 1, backgroundColor: colors.reflection, transformOrigin: 'left' }, barStyle]} />
+      </View>
+    }>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
         <Button title="Início" icon="home" kind="ghost" size="sm" tone="reflection" onPress={goHome} accessibilityLabel="Voltar para o início" />
         <SoundToggle musicLabel="Natureza calma" />
@@ -127,6 +141,7 @@ export default function ReflectionScreen() {
       <Button tone="reflection" kind="secondary" icon="menu_book" title={more ? 'Mostrar menos' : 'Saber mais'} onPress={() => setMore((m) => !m)}
         accessibilityState={{ expanded: more }} />
       {more ? (
+        <Animated.View entering={allowed ? FadeIn.duration(200) : undefined}>
         <Card style={{ gap: space.lg }}>
           <Section title="Significado"><T>{r.learnMore.meaning}</T></Section>
           <Section title="Como surgiu"><T>{r.learnMore.origin}</T></Section>
@@ -137,8 +152,11 @@ export default function ReflectionScreen() {
           <Section title="Para continuar estudando">{r.learnMore.furtherReading.map((s, i) => <Source key={i} s={s} />)}</Section>
           <Section title="Fontes">{r.sources.map((s, i) => <Source key={i} s={s} />)}</Section>
         </Card>
+        </Animated.View>
       ) : null}
 
+      {/* Acompanha suavemente a abertura e o fechamento do "Saber mais". */}
+      <Animated.View layout={allowed ? LinearTransition.duration(250) : undefined}>
       <Card tone="reflection">
         <Field
           label="Suas observações (opcional)"
@@ -188,6 +206,7 @@ export default function ReflectionScreen() {
           )
         ) : null}
       </Card>
+      </Animated.View>
     </Screen>
   );
 }
